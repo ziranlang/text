@@ -1,0 +1,179 @@
+{
+  "commit": "187a47f12ca0f1586a9d0ca40b7cbd18de92d84d",
+  "dependencies": {
+    "ziran/bytes": {
+      "commit": "3180859c57fd1b50b02536649d20914f8bfb932d",
+      "source": "sibling:bytes"
+    }
+  },
+  "dirty": false,
+  "entries": {
+    "ascii": {
+      "api": {
+        "entry": -1,
+        "functions": 4,
+        "modules": [
+          {
+            "exports": [
+              {
+                "name": "integer",
+                "type": "(arg0: string) => number"
+              },
+              {
+                "name": "equalIgnoringCase",
+                "type": "(arg0: string, arg1: string) => boolean"
+              },
+              {
+                "name": "trim",
+                "type": "(arg0: string) => string"
+              }
+            ],
+            "id": "ascii.ts"
+          }
+        ],
+        "services": [],
+        "view": -1
+      },
+      "file": "ascii.zx",
+      "interface": "ascii.zx.d.ts",
+      "interface_sha256": "d03c3f6135477846db5134e7d180cbc5d65a58f86811f4ae64c3d6b8fadb5453",
+      "kind": "library",
+      "sha256": "f32054eebdee0fb117ab1e4023363af00f04b993371f679ea5829b72db237d1d",
+      "source": "ascii.ts"
+    },
+    "concat": {
+      "api": {
+        "entry": -1,
+        "functions": 3,
+        "modules": [
+          {
+            "exports": [
+              {
+                "name": "concat",
+                "type": "(arg0: Array<string>) => string"
+              }
+            ],
+            "id": "concat.ts"
+          }
+        ],
+        "services": [],
+        "view": -1
+      },
+      "file": "concat.zx",
+      "interface": "concat.zx.d.ts",
+      "interface_sha256": "60ea13d35d917e332dd90d8dacccb9221628ef5514022f743ae464968ce4f155",
+      "kind": "library",
+      "sha256": "6c42edc6b21e5b02a263c30fba124bcc911bcb9f0c186b73f208d85539ea20df",
+      "source": "concat.ts"
+    },
+    "fit": {
+      "api": {
+        "entry": -1,
+        "functions": 2,
+        "modules": [
+          {
+            "exports": [
+              {
+                "name": "chooseTextFit",
+                "type": "(arg0: Array<number>, arg1: Array<number>, arg2: number) => { \"naturalHeight\": number; \"height\": number; \"size\": number; }"
+              }
+            ],
+            "id": "fit.ts"
+          }
+        ],
+        "services": [],
+        "view": -1
+      },
+      "file": "fit.zx",
+      "interface": "fit.zx.d.ts",
+      "interface_sha256": "58923ad927030bfdef05731c03161cdbde0e83ebd68ecbc6dba3cf04565da511",
+      "kind": "library",
+      "sha256": "f0f11fde9a6b4f67fd80b27fd5768964c3c84ff409571d87148d1694861b3fb2",
+      "source": "fit.ts"
+    },
+    "format": {
+      "api": {
+        "entry": -1,
+        "functions": 2,
+        "modules": [
+          {
+            "exports": [
+              {
+                "name": "filled",
+                "type": "(arg0: string, arg1: number, arg2?: number | void) => string"
+              }
+            ],
+            "id": "format.ts"
+          }
+        ],
+        "services": [],
+        "view": -1
+      },
+      "file": "format.zx",
+      "interface": "format.zx.d.ts",
+      "interface_sha256": "657ab8bda01b733f2fa2c38eb94cd532fbceed8c32352747f62b74d44dfd952a",
+      "kind": "library",
+      "sha256": "bb3606f4ef37907b87e1122cfc114beb456bd540c51a90b418344bff5b15e4da",
+      "source": "format.ts"
+    },
+    "utf8": {
+      "api": {
+        "entry": -1,
+        "functions": 9,
+        "modules": [
+          {
+            "exports": [
+              {
+                "name": "validBytes",
+                "type": "(arg0: Array<number>) => boolean"
+              }
+            ],
+            "id": "../bytes/array.ts"
+          },
+          {
+            "exports": [
+              {
+                "name": "concat",
+                "type": "(arg0: Array<string>) => string"
+              }
+            ],
+            "id": "concat.ts"
+          },
+          {
+            "exports": [
+              {
+                "name": "decodeUtf8",
+                "type": "(arg0: Array<number>) => string | void"
+              },
+              {
+                "name": "encodeUtf8",
+                "type": "(arg0: string) => Array<number>"
+              },
+              {
+                "name": "byteLength",
+                "type": "(arg0: string) => number"
+              }
+            ],
+            "id": "utf8.ts"
+          }
+        ],
+        "services": [],
+        "view": -1
+      },
+      "file": "utf8.zx",
+      "interface": "utf8.zx.d.ts",
+      "interface_sha256": "3d69ebd052dff2519ef73c85a8ab44e987e85dc2a009f730b263e94da6cd4c94",
+      "kind": "library",
+      "sha256": "432f72d9eb680194058c32f0b9f3ac9db4df7f170f617d4708c2e3c86e479c07",
+      "source": "utf8.ts"
+    }
+  },
+  "format": 1,
+  "name": "ziran/text",
+  "toolchain": {
+    "commit": "22fe2248cfaf65528d4372c3b61a72f8d472005c",
+    "compiler_sha256": "62251c9c290b85ff56223838ab241277b210f1bf8874ebc90419a3addf50f147",
+    "repository": "ziran/tao",
+    "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
+  }
+}
