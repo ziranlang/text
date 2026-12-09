@@ -1,11 +1,6 @@
 {
-  "commit": "4d814fcd8f345ebd25f79f3fe3cd68f0f2e39326",
-  "dependencies": {
-    "ziran/bytes": {
-      "commit": "73311165a8d061c4857354412ca6fbd202df80a3",
-      "source": "sibling:bytes"
-    }
-  },
+  "commit": "bc65d4ef4ee2de387714e399156c65e0d30dc2f2",
+  "dependencies": {},
   "dirty": false,
   "entries": {
     "ascii": {
@@ -116,20 +111,49 @@
       "sha256": "bb3606f4ef37907b87e1122cfc114beb456bd540c51a90b418344bff5b15e4da",
       "source": "format.ts"
     },
-    "utf8": {
+    "markdown": {
       "api": {
         "entry": -1,
-        "functions": 9,
+        "functions": 22,
         "modules": [
           {
             "exports": [
               {
-                "name": "validBytes",
-                "type": "(arg0: Array<number>) => boolean"
+                "name": "concat",
+                "type": "(arg0: Array<string>) => string"
               }
             ],
-            "id": "../bytes/array.ts"
+            "id": "concat.ts"
           },
+          {
+            "exports": [
+              {
+                "name": "markdownLines",
+                "type": "(arg0: string) => Array<{ \"spans\": Array<{ \"image\"?: boolean; \"style\": \"plain\" | \"strong\" | \"emphasis\" | \"code\" | \"link\" | \"strike\" | \"strong-emphasis\"; \"text\": string; }>; \"marker\": string; \"level\": number; \"kind\": \"paragraph\" | \"heading\" | \"quote\" | \"bullet\" | \"ordered\" | \"code\" | \"rule\" | \"blank\"; \"text\": string; }>"
+              },
+              {
+                "name": "markdownNext",
+                "type": "(arg0: string, arg1?: { \"indent\": number; \"width\": number; \"fence\": string; \"offset\": number; } | void) => { \"next\": { \"indent\": number; \"width\": number; \"fence\": string; \"offset\": number; } | void; \"line\": { \"spans\": Array<{ \"image\"?: boolean; \"style\": \"plain\" | \"strong\" | \"emphasis\" | \"code\" | \"link\" | \"strike\" | \"strong-emphasis\"; \"text\": string; }>; \"marker\": string; \"level\": number; \"kind\": \"paragraph\" | \"heading\" | \"quote\" | \"bullet\" | \"ordered\" | \"code\" | \"rule\" | \"blank\"; \"text\": string; }; }"
+              }
+            ],
+            "id": "markdown.ts"
+          }
+        ],
+        "services": [],
+        "view": -1
+      },
+      "file": "markdown.zx",
+      "interface": "markdown.zx.d.ts",
+      "interface_sha256": "ad3fcf7c60d5417f74131fe27a265c94a3f9d05d608f23260332697a29b13cfe",
+      "kind": "library",
+      "sha256": "d11ff725b8886c2c4b377871456e3355150d0292e929e56514013a30b3d726d0",
+      "source": "markdown.ts"
+    },
+    "utf8": {
+      "api": {
+        "entry": -1,
+        "functions": 7,
+        "modules": [
           {
             "exports": [
               {
@@ -164,15 +188,15 @@
       "interface": "utf8.zx.d.ts",
       "interface_sha256": "3d69ebd052dff2519ef73c85a8ab44e987e85dc2a009f730b263e94da6cd4c94",
       "kind": "library",
-      "sha256": "432f72d9eb680194058c32f0b9f3ac9db4df7f170f617d4708c2e3c86e479c07",
+      "sha256": "11e1df8bf9e3edfc218b2367142c54a6254ac9a0b64440c2b0064d229f84025c",
       "source": "utf8.ts"
     }
   },
   "format": 1,
   "name": "ziran/text",
   "toolchain": {
-    "commit": "729d38c37d32d2508a46aa01551d04629ce0c31f",
-    "compiler_sha256": "9e5a987985393a644c3b7581817c11b4aa3708e283c6c0fe6d95170ae169230a",
+    "commit": "e4f79c1ef900ac684b3baa9dad49ca37b35ac10c",
+    "compiler_sha256": "c400675d840f2646160441f8e55352a67bd819bd95c1b5fe487fdd51e5b62a72",
     "repository": "ziran/tao",
     "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
   }
