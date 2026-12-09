@@ -1,5 +1,5 @@
 {
-  "commit": "bc65d4ef4ee2de387714e399156c65e0d30dc2f2",
+  "commit": "b1f8fbe9aff8fa70c0df565beadf3834c3efc59d",
   "dependencies": {},
   "dirty": false,
   "entries": {
@@ -81,7 +81,7 @@
       },
       "file": "fit.zx",
       "interface": "fit.zx.d.ts",
-      "interface_sha256": "58923ad927030bfdef05731c03161cdbde0e83ebd68ecbc6dba3cf04565da511",
+      "interface_sha256": "eee6cce01c7d0c33b97c9e5740695a541a56f0702ba6dbb07470d5b48632c549",
       "kind": "library",
       "sha256": "f0f11fde9a6b4f67fd80b27fd5768964c3c84ff409571d87148d1694861b3fb2",
       "source": "fit.ts"
@@ -144,7 +144,7 @@
       },
       "file": "markdown.zx",
       "interface": "markdown.zx.d.ts",
-      "interface_sha256": "ad3fcf7c60d5417f74131fe27a265c94a3f9d05d608f23260332697a29b13cfe",
+      "interface_sha256": "41369ff9819bd654436a95a892f331b65dbbb5b5f4755a8cf67a9b23bd1ca68e",
       "kind": "library",
       "sha256": "d11ff725b8886c2c4b377871456e3355150d0292e929e56514013a30b3d726d0",
       "source": "markdown.ts"
@@ -195,8 +195,8 @@
   "format": 1,
   "name": "ziran/text",
   "toolchain": {
-    "commit": "e4f79c1ef900ac684b3baa9dad49ca37b35ac10c",
-    "compiler_sha256": "c400675d840f2646160441f8e55352a67bd819bd95c1b5fe487fdd51e5b62a72",
+    "commit": "39b6b8b54309910287eb9a9ae21ae36cfbe7ecb0",
+    "compiler_sha256": "8807df313b44eb0c10745836a459ab4c3150498c7eb6cc76f0befff30ca21866",
     "repository": "ziran/tao",
     "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
   }
