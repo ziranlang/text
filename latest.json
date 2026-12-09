@@ -1,5 +1,5 @@
 {
-  "commit": "b1f8fbe9aff8fa70c0df565beadf3834c3efc59d",
+  "commit": "699ee8292af78b2b8082451f0dcec05cf83e5349",
   "dependencies": {},
   "dirty": false,
   "entries": {
@@ -95,7 +95,7 @@
             "exports": [
               {
                 "name": "filled",
-                "type": "(arg0: string, arg1: number, arg2?: number | void) => string"
+                "type": "(arg0: string, arg1: number, arg2?: number | undefined) => string"
               }
             ],
             "id": "format.ts"
@@ -106,9 +106,9 @@
       },
       "file": "format.zx",
       "interface": "format.zx.d.ts",
-      "interface_sha256": "657ab8bda01b733f2fa2c38eb94cd532fbceed8c32352747f62b74d44dfd952a",
+      "interface_sha256": "e5d90c7f5214f55a157de64fe7d9d65901af5b63b649783e2ad44ce45733c32b",
       "kind": "library",
-      "sha256": "bb3606f4ef37907b87e1122cfc114beb456bd540c51a90b418344bff5b15e4da",
+      "sha256": "a64a74de808cc6275b5d3c42689bff91554cd43874032582df0fc18ddc0f5f4b",
       "source": "format.ts"
     },
     "markdown": {
@@ -133,7 +133,7 @@
               },
               {
                 "name": "markdownNext",
-                "type": "(arg0: string, arg1?: { \"indent\": number; \"width\": number; \"fence\": string; \"offset\": number; } | void) => { \"next\": { \"indent\": number; \"width\": number; \"fence\": string; \"offset\": number; } | void; \"line\": { \"spans\": Array<{ \"image\"?: boolean; \"style\": \"plain\" | \"strong\" | \"emphasis\" | \"code\" | \"link\" | \"strike\" | \"strong-emphasis\"; \"text\": string; }>; \"marker\": string; \"level\": number; \"kind\": \"paragraph\" | \"heading\" | \"quote\" | \"bullet\" | \"ordered\" | \"code\" | \"rule\" | \"blank\"; \"text\": string; }; }"
+                "type": "(arg0: string, arg1?: { \"indent\": number; \"width\": number; \"fence\": string; \"offset\": number; } | undefined) => { \"next\": { \"indent\": number; \"width\": number; \"fence\": string; \"offset\": number; } | undefined; \"line\": { \"spans\": Array<{ \"image\"?: boolean; \"style\": \"plain\" | \"strong\" | \"emphasis\" | \"code\" | \"link\" | \"strike\" | \"strong-emphasis\"; \"text\": string; }>; \"marker\": string; \"level\": number; \"kind\": \"paragraph\" | \"heading\" | \"quote\" | \"bullet\" | \"ordered\" | \"code\" | \"rule\" | \"blank\"; \"text\": string; }; }"
               }
             ],
             "id": "markdown.ts"
@@ -144,9 +144,9 @@
       },
       "file": "markdown.zx",
       "interface": "markdown.zx.d.ts",
-      "interface_sha256": "41369ff9819bd654436a95a892f331b65dbbb5b5f4755a8cf67a9b23bd1ca68e",
+      "interface_sha256": "e14afcd33631a57b15d3b2fa4abfda1e46112fc170b4ca620e5210449f092d1c",
       "kind": "library",
-      "sha256": "d11ff725b8886c2c4b377871456e3355150d0292e929e56514013a30b3d726d0",
+      "sha256": "69018e621f5415c06ded6a40bbb8289c42c09a3b15fb5250d946fa6bca905bdb",
       "source": "markdown.ts"
     },
     "utf8": {
@@ -167,7 +167,7 @@
             "exports": [
               {
                 "name": "decodeUtf8",
-                "type": "(arg0: Array<number>) => string | void"
+                "type": "(arg0: Array<number>) => string | undefined"
               },
               {
                 "name": "encodeUtf8",
@@ -186,17 +186,17 @@
       },
       "file": "utf8.zx",
       "interface": "utf8.zx.d.ts",
-      "interface_sha256": "3d69ebd052dff2519ef73c85a8ab44e987e85dc2a009f730b263e94da6cd4c94",
+      "interface_sha256": "b74c52ab41e3815cfc875417afaa5ea2fe46fdb94c2234f1c2fdf032aed6db04",
       "kind": "library",
-      "sha256": "11e1df8bf9e3edfc218b2367142c54a6254ac9a0b64440c2b0064d229f84025c",
+      "sha256": "20b40181690473073a546888a0480e6bbcb60769b9c466dc04b005fea4f00648",
       "source": "utf8.ts"
     }
   },
   "format": 1,
   "name": "ziran/text",
   "toolchain": {
-    "commit": "39b6b8b54309910287eb9a9ae21ae36cfbe7ecb0",
-    "compiler_sha256": "8807df313b44eb0c10745836a459ab4c3150498c7eb6cc76f0befff30ca21866",
+    "commit": "62c1729ab6dea8c62a016c5e832598587e6605b0",
+    "compiler_sha256": "c76d86d2ce6106757d34e4fcce530e9e6c609cd65d0e76f847e9b61453833516",
     "repository": "ziran/tao",
     "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
   }
