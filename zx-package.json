@@ -19,12 +19,13 @@
       "source": "format.ts",
       "kind": "library"
     },
+    "markdown": {
+      "source": "markdown.ts",
+      "kind": "library"
+    },
     "utf8": {
       "source": "utf8.ts",
       "kind": "library"
     }
-  },
-  "dependencies": {
-    "ziran/bytes": "latest"
   }
 }

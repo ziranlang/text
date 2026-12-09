@@ -1,4 +1,3 @@
-import { validBytes } from "../bytes/array";
 import { concat } from "./concat";
 
 // Lone UTF-16 surrogates encode as the three-byte replacement character.
@@ -60,14 +59,14 @@ export function encodeUtf8(text: string): number[] {
 }
 // Strict decoding: malformed, overlong and surrogate encodings fail.
 export function decodeUtf8(bytes: number[]): string | undefined {
-  if (!validBytes(bytes)) {
-    return undefined;
-  }
   const parts: string[] = [];
   let text = "",
     at = 0;
   while (at < bytes.length) {
     const first = bytes[at++];
+    if (typeof first !== "number" || Math.floor(first) !== first || first < 0) {
+      return undefined;
+    }
     if (first < 128) {
       text += String.fromCharCode(first);
     } else {
@@ -85,7 +84,12 @@ export function decodeUtf8(bytes: number[]): string | undefined {
       let code = first & (count === 1 ? 31 : count === 2 ? 15 : 7);
       for (let i = 0; i < count; i++) {
         const next = bytes[at++];
-        if (next < 128 || next > 191) {
+        if (
+          typeof next !== "number" ||
+          Math.floor(next) !== next ||
+          next < 128 ||
+          next > 191
+        ) {
           return undefined;
         }
         code = code * 64 + (next & 63);
