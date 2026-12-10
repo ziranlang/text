@@ -1,4 +1,4 @@
-import { native } from "ziran/host";
+import { native } from "ziran";
 
 type SpanStyle =
   "plain" | "strong" | "emphasis" | "code" | "link" | "strike" | "strong-emphasis";
