@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "ziran/text",
-  "description": "Generic Tao text module for portable ZX applications.",
+  "description": "Text helpers: trimming, formatting, UTF-8 and Markdown.",
   "entries": {
     "ascii": {
       "source": "ascii.ts",
