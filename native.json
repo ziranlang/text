@@ -1,0 +1,4 @@
+{
+  "register": "zx_text_register",
+  "sources": ["native.c", "markdown.c"]
+}

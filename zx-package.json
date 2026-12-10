@@ -27,5 +27,9 @@
       "source": "utf8.ts",
       "kind": "library"
     }
+  },
+  "hosts": {
+    "native": "native.json",
+    "include": ["ziran_text.h"]
   }
 }
