@@ -1,8 +1,13 @@
-import { native } from "ziran";
+import {
+  zx_text_byte_length,
+  zx_text_encode_utf8,
+  zx_text_decode_utf8
+} from "./text.c";
 
-export const byteLength: (text: string) => number = native("text.byteLength");
+export const byteLength = zx_text_byte_length as (text: string) => number;
 
-export const encodeUtf8: (text: string) => number[] = native("text.encodeUtf8");
+export const encodeUtf8 = zx_text_encode_utf8 as (text: string) => number[];
 
-export const decodeUtf8: (bytes: number[]) => string | undefined =
-  native("text.decodeUtf8");
+export const decodeUtf8 = zx_text_decode_utf8 as (
+  bytes: number[]
+) => string | undefined;

@@ -1,4 +1,4 @@
-import { native } from "ziran";
+import { zx_text_choose_fit } from "./text.c";
 
 export interface TextFit {
   size: number;
@@ -7,8 +7,8 @@ export interface TextFit {
 }
 
 // Sizes are nonempty, positive and descending; heights use the same order.
-export const chooseTextFit: (
+export const chooseTextFit = zx_text_choose_fit as (
   sizes: number[],
   heights: number[],
   maximum: number
-) => TextFit = native("text.chooseTextFit");
+) => TextFit;

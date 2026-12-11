@@ -1,4 +1,4 @@
-import { native } from "ziran";
+import { zx_text_concat } from "./text.c";
 
 // Join string fragments in order without a separator.
-export const concat: (parts: string[]) => string = native("text.concat");
+export const concat = zx_text_concat as (parts: string[]) => string;

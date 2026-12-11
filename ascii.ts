@@ -1,9 +1,10 @@
-import { native } from "ziran";
+import { zx_text_trim, zx_text_equal_ignoring_case, zx_text_integer } from "./text.c";
 
-export const trim: (text: string) => string = native("text.trim");
+export const trim = zx_text_trim as (text: string) => string;
 
-export const equalIgnoringCase: (a: string, b: string) => boolean = native(
-  "text.equalIgnoringCase"
-);
+export const equalIgnoringCase = zx_text_equal_ignoring_case as (
+  a: string,
+  b: string
+) => boolean;
 
-export const integer: (text: string) => number = native("text.integer");
+export const integer = zx_text_integer as (text: string) => number;

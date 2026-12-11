@@ -29,7 +29,6 @@
     }
   },
   "hosts": {
-    "native": "native.json",
     "include": ["ziran_text.h"]
   }
 }

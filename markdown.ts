@@ -1,4 +1,4 @@
-import { native } from "ziran";
+import { zx_text_markdown_lines, zx_text_markdown_next } from "./markdown.c";
 
 type SpanStyle =
   "plain" | "strong" | "emphasis" | "code" | "link" | "strike" | "strong-emphasis";
@@ -31,8 +31,11 @@ export type MarkdownCursor = {
 type MarkdownStep = { line: MarkdownLine; next: MarkdownCursor | undefined };
 
 // Read only the next physical line, carrying fenced code state across view pages.
-export const markdownNext: (text: string, cursor?: MarkdownCursor) => MarkdownStep =
-  native("text.markdownNext");
+const readNext = zx_text_markdown_next as (
+  text: string,
+  cursor: MarkdownCursor | undefined
+) => MarkdownStep;
+export const markdownNext = (text: string, cursor?: MarkdownCursor): MarkdownStep =>
+  readNext(text, cursor);
 
-export const markdownLines: (text: string) => MarkdownLine[] =
-  native("text.markdownLines");
+export const markdownLines = zx_text_markdown_lines as (text: string) => MarkdownLine[];
