@@ -29,6 +29,10 @@
     }
   },
   "hosts": {
-    "include": ["ziran_text.h"]
+    "include": [
+      "ziran_text.h",
+      "unicode.h",
+      "UNICODE-LICENSE.txt"
+    ]
   }
 }
