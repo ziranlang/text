@@ -1,4 +1,8 @@
-import { zx_text_markdown_lines, zx_text_markdown_next } from "./markdown.c";
+import {
+  zx_text_markdown_editable,
+  zx_text_markdown_lines,
+  zx_text_markdown_next
+} from "./markdown.c";
 
 type SpanStyle =
   "plain" | "strong" | "emphasis" | "code" | "link" | "strike" | "strong-emphasis";
@@ -19,6 +23,11 @@ export type MarkdownLine = {
   level: number; // Heading depth, or zero.
   marker: string; // Block syntax omitted from the preview spans.
   spans: MarkdownSpan[];
+  // Editor-only UTF-16 offsets. Each group contains the source start,
+  // content bounds and source end of a matched pair of inline markers.
+  syntax?: number[];
+  contentStart?: number;
+  contentEnd?: number;
 };
 
 export type MarkdownCursor = {
@@ -39,3 +48,7 @@ export const markdownNext = (text: string, cursor?: MarkdownCursor): MarkdownSte
   readNext(text, cursor);
 
 export const markdownLines = zx_text_markdown_lines as (text: string) => MarkdownLine[];
+
+export const editableMarkdownLines = zx_text_markdown_editable as (
+  text: string
+) => MarkdownLine[];
