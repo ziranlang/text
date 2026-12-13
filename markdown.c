@@ -270,7 +270,11 @@ static int styled(long strong, long emphasis, int base) {
 
 static void inline_spans(Markdown *m, zx_value spans, const Source *s, size_t from,
                          size_t to, int base, long strong, long emphasis,
-                         bool allow_links) {
+                         bool allow_links);
+
+static size_t inline_batch(Markdown *m, zx_value spans, const Source *s, size_t from,
+                           size_t to, int base, long strong, long emphasis,
+                           bool allow_links) {
   Delimiter runs[MAX_RUNS];
   Token tokens[MAX_RUNS + MAX_LINKS];
   size_t run_count = 0, token_count = 0, links = 0, link_attempts = 0,
@@ -298,8 +302,10 @@ static void inline_spans(Markdown *m, zx_value spans, const Source *s, size_t fr
     } else if (marker == '*' || marker == '_') {
       end = run_end(s, at, to, marker);
       if (run_count == MAX_RUNS) {
-        span(m, spans, slice(s, from, to), styled(strong, emphasis, base), false);
-        return;
+        // Keep complete pairs when a long paragraph fills the delimiter
+        // table. Start the next bounded batch at this unconsumed marker.
+        to = at;
+        break;
       }
       delimiter(&runs[run_count++], s, at, end, from, to);
     }
@@ -353,6 +359,15 @@ static void inline_spans(Markdown *m, zx_value spans, const Source *s, size_t fr
   }
   if (start < to) {
     span(m, spans, unescape(m, s, start, to), styled(strong, emphasis, base), false);
+  }
+  return to;
+}
+
+static void inline_spans(Markdown *m, zx_value spans, const Source *s, size_t from,
+                         size_t to, int base, long strong, long emphasis,
+                         bool allow_links) {
+  while (from < to) {
+    from = inline_batch(m, spans, s, from, to, base, strong, emphasis, allow_links);
   }
 }
 
