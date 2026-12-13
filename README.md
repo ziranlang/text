@@ -1,7 +1,7 @@
 # Text
 
 Portable text operations compile into ZX. Public entries include `ascii`,
-`concat`, `fit`, `format`, `markdown` and `utf8`.
+`concat`, `fit`, `format`, `markdown`, `marked` and `utf8`.
 
 C consumers can include `unicode.h` at build time for Unicode 15.1.0
 classification, without a runtime service or dependency:
@@ -26,3 +26,38 @@ checkout's C formatter. The generator verifies both input SHA-256 digests;
 it never downloads or substitutes newer data. Sources are
 [UnicodeData.txt](https://www.unicode.org/Public/15.1.0/ucd/UnicodeData.txt) and
 [PropList.txt](https://www.unicode.org/Public/15.1.0/ucd/PropList.txt).
+
+## Marked
+
+`ziran/text/marked` provides the Marked 18.4.1 parser, lexer, tokenizers,
+renderers, hooks and extension API. All three frontends call the same portable
+C implementation. The npm package is used only for differential testing.
+
+```ts
+import { Marked, parseInline } from "ziran/text/marked";
+
+const html = new Marked({ breaks: true }).parse("one\ntwo");
+const inline = parseInline("**hello**");
+```
+
+```lua
+local md = require("ziran/text/marked")
+local html = md.parse("one\ntwo", table.torecord({breaks = true}))
+local tokens = md.member(md.Lexer, "lexInline")("**hello**")
+```
+
+```c
+#include <ziran_value.h>
+
+zx_value render_hello(void) {
+  return zxv_call1(zxv_import("ziran/text/marked", "parse"),
+                   zxv_string("**hello**"));
+}
+```
+
+Use `member` in Lua to read properties of callable exports and named fields
+on arrays, such as `md.member(tokens, "links")` on a block token list. `Lexer.rules`
+exposes regular expression sources, flags, `lastIndex`, `exec` and `test`
+through ZX objects. Parsing itself uses C scanners. The renderer preserves
+raw HTML, so treat output from untrusted Markdown as untrusted HTML.
+See `MARKED-LICENSE.txt` for upstream attribution.
