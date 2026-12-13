@@ -438,7 +438,7 @@ static Value emphasis(Value lexer, Value s, Value mask, int previous) {
   if (!open) {
     return missing();
   }
-  int after = ch(mask, open);
+  int after = scalarAt(mask, open);
   bool strike = marker == '~';
   if ((strike && open > 2) || !leftFlank(previous, after) ||
       (marker == '_' && leftFlank(after, previous) && !punct(previous))) {
@@ -503,8 +503,8 @@ static Value emphasis(Value lexer, Value s, Value mask, int previous) {
       }
       continue;
     }
-    int end = repeat(mask, i, marker), width = end - i, before = ch(mask, i - 1),
-        next = ch(mask, end);
+    int end = repeat(mask, i, marker), width = end - i, before = scalarAt(mask, i - 1),
+        next = scalarAt(mask, end);
     bool left = leftFlank(before, next), right = leftFlank(next, before);
     bool canOpen = left && (marker != '_' || !right || punct(before));
     bool canClose = right && (marker != '_' || !left || punct(next));
@@ -689,7 +689,7 @@ static Value inlineTokens(Value lexer, Value s, Value tokens) {
           continue;
         }
       }
-      t = inlineRule(lexer, rule, rest, masked, ch(s, prior), links);
+      t = inlineRule(lexer, rule, rest, masked, scalarAt(s, prior), links);
     }
     advance(t);
     i += length(field(t, "raw"));

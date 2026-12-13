@@ -11,7 +11,7 @@ static Value createLexer(Value options) {
 
 #include "marked_rules.h"
 
-static Value builtins, grammar, otherRules, constructors;
+static Value grammar, otherRules, constructors;
 
 static Value noMatch(Value context, Value args) {
   return zxv_null();
@@ -65,8 +65,7 @@ static Value matchRule(Value context, Value args) {
   } else {
     Value pattern = field(rule, "compiled");
     if (!truth(pattern)) {
-      pattern = zxv_call2(field(builtins, "regex"), field(rule, "source"),
-                          field(rule, "flags"));
+      pattern = zxv_regexp(field(rule, "source"), field(rule, "flags"));
       set(rule, "compiled", pattern);
     }
     set(pattern, "lastIndex", field(rule, "lastIndex"));
@@ -295,7 +294,7 @@ static Value stage(Value ctx, Value args) {
     if (flag(options, "walkTokens")) {
       walk(options, input, field(options, "walkTokens"), values);
     }
-    return flag(options, "async") ? zxv_call1(field(builtins, "all"), values) : values;
+    return flag(options, "async") ? zxv_promise_all(values) : values;
   }
   case 5:
     return flag(hooks, "provideParser")
@@ -325,7 +324,7 @@ static Value onError(Value options, Value args) {
   if (flag(options, "silent")) {
     return wrap("<p>An error occurred:</p><pre>", escapeHtml(msg, true), "</pre>");
   }
-  zxv_throw(zxv_call1(field(builtins, "error"), msg));
+  zxv_throw(zxv_error(msg));
   return missing();
 }
 
@@ -339,8 +338,7 @@ static Value parseMarkdown(Value options, Value input, bool block) {
     set(options, "hooks", hooks);
   }
   if (flag(options, "async")) {
-    Value promise = zxv_call1(field(builtins, "resolve"), input),
-          next = zxv_bind(stage, ctx);
+    Value promise = zxv_promise_resolve(input), next = zxv_bind(stage, ctx);
     for (int i = 0; i < 8; i++) {
       promise = zxv_method1(promise, "then", next);
     }
@@ -553,8 +551,7 @@ static Value construct(Value kind, Value args) {
   return self;
 }
 
-Value zx_marked_api(Value runtime) {
-  builtins = runtime;
+static Value zx_marked_api(void) {
   grammar = publicRules();
   otherRules = tokenizerPatterns();
   constructors = zxv_object();
@@ -571,10 +568,9 @@ Value zx_marked_api(Value runtime) {
   set(parser, "parse", field(api, "parser"));
   set(parser, "parseInline", bound(api, "parserInline"));
   Value pass = zxv_list(str("preprocess"), str("postprocess"), str("processAllTokens"));
-  set(hooks, "passThroughHooksRespectAsync",
-      zxv_call1(field(runtime, "makeSet"), pass));
+  set(hooks, "passThroughHooksRespectAsync", zxv_new_set(pass));
   push(pass, str("emStrongMask"));
-  set(hooks, "passThroughHooks", zxv_call1(field(runtime, "makeSet"), pass));
+  set(hooks, "passThroughHooks", zxv_new_set(pass));
   set(api, "Marked", zxv_bind(construct, str("Marked")));
   return api;
 }

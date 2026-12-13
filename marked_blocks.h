@@ -642,46 +642,66 @@ static Value blockRule(Value lexer, int rule, Value s, int a, int first) {
   return missing();
 }
 
+/* Recognize the block that starts `rest`. The built-in rules read only the
+ * remaining source, so equal text always produces an equal block. */
+static Value blockAt(Value lexer, Value rest, Value tokens, bool top) {
+  Value options = field(lexer, "options"), custom = field(options, "tokenizer");
+  int a = skip(rest, 0), e = endline(rest, 0);
+  Value t = customToken(lexer, true, rest, tokens);
+  for (int rule = 0; rule < 13 && !truth(t); rule++) {
+    if (rule == 11 && !top) {
+      continue;
+    }
+    Value input = rule == 11 ? beforeExtension(options, true, rest) : rest;
+    Value fn = field(custom, blockNames[rule]);
+    if (truth(fn)) {
+      t = zxv_call1(fn, input);
+      if (!equal(t, boolean(false))) {
+        continue;
+      }
+    }
+    t = blockRule(lexer, rule, input, a, e > length(input) ? length(input) : e);
+  }
+  advance(t);
+  return t;
+}
+
+/* A single newline after a block extends that block's raw source. */
+static bool trailingNewline(Value tokens, Value t) {
+  Value raw = field(t, "raw");
+  if (!is(field(t, "type"), "space") || length(raw) != 1 || !length(tokens)) {
+    return false;
+  }
+  Value prev = at(tokens, length(tokens) - 1);
+  set(prev, "raw", concat(field(prev, "raw"), raw));
+  if (is(field(prev, "type"), "html")) {
+    set(prev, "text", field(prev, "raw"));
+  }
+  return true;
+}
+
+/* The first definition of a label wins. */
+static void define(Value links, Value t) {
+  if (!is(field(t, "type"), "def")) {
+    return;
+  }
+  Value key = field(t, "tag");
+  if (!truth(zxv_get(links, key))) {
+    zxv_set(links, key, record("href", field(t, "href"), "title", field(t, "title")));
+  }
+}
+
 static Value blockTokens(Value lexer, Value source, Value tokens, bool top) {
-  Value options = field(lexer, "options"), custom = field(options, "tokenizer"),
+  Value options = field(lexer, "options"),
         links = field(field(lexer, "tokens"), "links");
   Value s = flag(options, "pedantic") ? replace(source, "\t", "    ") : source;
   for (int i = 0; i < length(s);) {
-    Value rest = tail(s, i);
-    int a = skip(rest, 0), e = endline(rest, 0);
-    Value t = customToken(lexer, true, rest, tokens);
-    for (int rule = 0; rule < 13 && !truth(t); rule++) {
-      if (rule == 11 && !top) {
-        continue;
-      }
-      Value input = rule == 11 ? beforeExtension(options, true, rest) : rest;
-      Value fn = field(custom, blockNames[rule]);
-      if (truth(fn)) {
-        t = zxv_call1(fn, input);
-        if (!equal(t, boolean(false))) {
-          continue;
-        }
-      }
-      t = blockRule(lexer, rule, input, a, e > length(input) ? length(input) : e);
-    }
-    advance(t);
-    Value raw = field(t, "raw"), type = field(t, "type");
-    i += length(raw);
-    if (is(type, "space") && length(raw) == 1 && length(tokens)) {
-      Value prev = at(tokens, length(tokens) - 1);
-      set(prev, "raw", concat(field(prev, "raw"), raw));
-      if (is(field(prev, "type"), "html")) {
-        set(prev, "text", field(prev, "raw"));
-      }
+    Value t = blockAt(lexer, tail(s, i), tokens, top);
+    i += length(field(t, "raw"));
+    if (trailingNewline(tokens, t)) {
       continue;
     }
-    if (is(type, "def")) {
-      Value key = field(t, "tag");
-      if (!truth(zxv_get(links, key))) {
-        zxv_set(links, key,
-                record("href", field(t, "href"), "title", field(t, "title")));
-      }
-    }
+    define(links, t);
     push(tokens, t);
   }
   return tokens;

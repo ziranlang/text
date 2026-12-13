@@ -4,31 +4,31 @@
   "description": "Text helpers: trimming, formatting, UTF-8 and Markdown.",
   "entries": {
     "ascii": {
-      "source": "ascii.ts",
+      "source": "ascii.c",
       "kind": "library"
     },
     "concat": {
-      "source": "concat.ts",
+      "source": "concat.c",
       "kind": "library"
     },
     "fit": {
-      "source": "fit.ts",
+      "source": "fit.c",
       "kind": "library"
     },
     "format": {
-      "source": "format.ts",
+      "source": "format.c",
       "kind": "library"
     },
     "marked": {
-      "source": "marked.ts",
+      "source": "marked.c",
       "kind": "library"
     },
     "markdown": {
-      "source": "markdown.ts",
+      "source": "markdown.c",
       "kind": "library"
     },
     "utf8": {
-      "source": "utf8.ts",
+      "source": "utf8.c",
       "kind": "library"
     }
   },
@@ -36,6 +36,8 @@
     "include": [
       "ziran_text.h",
       "unicode.h",
+      "cells.h",
+      "encoding.h",
       "MARKED-LICENSE.txt",
       "UNICODE-LICENSE.txt"
     ]

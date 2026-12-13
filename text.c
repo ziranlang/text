@@ -1,4 +1,5 @@
 #include "value.h"
+#include "encoding.h"
 #include "ziran_text.h"
 
 static int blank(unsigned unit) {
@@ -126,38 +127,6 @@ zx_value zx_text_filled(zx_value text, zx_value first, zx_value second) {
   return fill_first(fill_first(text, a), b);
 }
 
-static unsigned utf16_scalar(zx_value text, double *at, double length) {
-  unsigned code = code_at(text, (*at)++);
-  if (code >= 0xd800 && code <= 0xdfff) {
-    unsigned next = *at < length ? code_at(text, *at) : 0;
-    if (code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
-      code = 0x10000 + ((code - 0xd800) << 10) + (next - 0xdc00);
-      (*at)++;
-    } else {
-      code = 0xfffd;
-    }
-  }
-  return code;
-}
-
-static size_t utf8_width(unsigned code) {
-  return code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-}
-
-static size_t utf8_sequence(unsigned code, unsigned char *out) {
-  if (code < 0x80) {
-    out[0] = (unsigned char)code;
-    return 1;
-  }
-  size_t width = utf8_width(code);
-  for (size_t i = width - 1; i > 0; i--) {
-    out[i] = (unsigned char)(0x80 | (code & 63));
-    code >>= 6;
-  }
-  out[0] = (unsigned char)(((0xffu << (8 - width)) & 0xffu) | code);
-  return width;
-}
-
 zx_value zx_text_byte_length(zx_value text) {
   require_string(text, "text.byteLength requires a string");
   /* Start with one byte per UTF-16 unit. Only non-ASCII input needs
@@ -185,22 +154,7 @@ zx_value zx_text_byte_length(zx_value text) {
 
 zx_value zx_text_encode_utf8(zx_value text) {
   require_string(text, "text.encodeUtf8 requires a string");
-  zx_value result = zxv_array();
-  double length = zxv_length(text), out = 0;
-  for (double at = 0; at < length;) {
-    double unit = zxv_char_code(text, at);
-    if (unit < 128) {
-      zxv_set(result, zxv_number(out++), zxv_number(unit));
-      at++;
-      continue;
-    }
-    unsigned char bytes[4];
-    size_t count = utf8_sequence(utf16_scalar(text, &at, length), bytes);
-    for (size_t i = 0; i < count; i++) {
-      zxv_set(result, zxv_number(out++), zxv_number(bytes[i]));
-    }
-  }
-  return result;
+  return zx_text_utf8_bytes(text);
 }
 
 static int octet(zx_value array, double index) {

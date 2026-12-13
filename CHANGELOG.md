@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Reuse Markdown blocks and rendered HTML across edits with `createDocument()`.
+
+- Share UTF-8 encoding, Unicode 15.1 punctuation and symbol classification,
+  and terminal cell widths across text, Marked and the terminal.
+- Publish all seven entries directly from C and generate editor declarations.
+
 - Add the portable `marked` entry for C, TypeScript and Lua, including Markdown parsing, token inspection and extensions.
 
 - Keep completed Markdown spans styled when a paragraph exceeds the inline delimiter buffer.

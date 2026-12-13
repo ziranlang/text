@@ -2,6 +2,8 @@
  * Keep block recognition and inline expansion separate. Definitions later in
  * a document can affect links in earlier blocks, including nested containers. */
 #include "value.h"
+#include "encoding.h"
+#include "unicode.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -71,12 +73,24 @@ static int ch(Value s, int i) {
   return i >= 0 && i < length(s) ? (int)zxv_char_code(s, i) : 0;
 }
 
+/* Delimiter flanking examines whole characters. Token offsets stay in UTF-16. */
+static int scalarAt(Value s, int i) {
+  int unit = ch(s, i);
+  if (unit < 0xd800 || unit > 0xdfff) {
+    return unit;
+  }
+  int high = ch(s, i - 1);
+  double offset = unit >= 0xdc00 && high >= 0xd800 && high <= 0xdbff ? i - 1 : i;
+  return (int)zx_text_scalar(s, &offset, length(s));
+}
+
 static bool blank(int c) {
   return c == ' ' || c == '\t';
 }
 
 static bool white(int c) {
-  return !c || blank(c) || c == '\n' || c == '\r' || c == 160;
+  return c < 128 ? !c || c == ' ' || (c >= 9 && c <= 13)
+                 : c == 0xfeff || (c != 0x85 && zx_text_is_space(c));
 }
 
 static bool digit(int c) {
@@ -96,9 +110,7 @@ static bool punctuationAscii(int c) {
 }
 
 static bool punct(int c) {
-  return punctuationAscii(c) || (c >= 0xa1 && c <= 0xbf) ||
-         (c >= 0x2000 && c <= 0x206f) || (c >= 0x20a0 && c <= 0x20cf) ||
-         (c >= 0x2190 && c <= 0x2bff) || (c >= 0x3001 && c <= 0x3030);
+  return c < 128 ? punctuationAscii(c) : zx_text_is_symbol(c);
 }
 
 static bool oneof(int c, const char *chars) {
@@ -294,29 +306,16 @@ static Value cleanUrl(Value s) {
       continue;
     }
     push(parts, slice(s, start, i));
-    if (c >= 0xd800 && c <= 0xdfff) {
-      int low = ch(s, i + 1);
-      if (c >= 0xdc00 || low < 0xdc00 || low >= 0xe000) {
-        return zxv_null();
-      }
-      c = 65536 + (c - 0xd800) * 1024 + low - 0xdc00;
-      i++;
+    double offset = i;
+    unsigned scalar = zx_text_scalar(s, &offset, length(s));
+    if (scalar >= 0xd800 && scalar <= 0xdfff) {
+      return zxv_null();
     }
-    if (c < 128) {
-      encodedByte(parts, c);
-    } else {
-      if (c >= 65536) {
-        encodedByte(parts, 240 + c / 262144);
-        encodedByte(parts, 128 + c / 4096 % 64);
-      } else if (c >= 2048) {
-        encodedByte(parts, 224 + c / 4096);
-      }
-      if (c >= 2048) {
-        encodedByte(parts, 128 + c / 64 % 64);
-      } else {
-        encodedByte(parts, 192 + c / 64);
-      }
-      encodedByte(parts, 128 + c % 64);
+    i = (int)offset - 1;
+    unsigned char bytes[4];
+    size_t count = zx_text_utf8_sequence(scalar, bytes);
+    for (size_t j = 0; j < count; j++) {
+      encodedByte(parts, bytes[j]);
     }
     start = i + 1;
   }
@@ -408,8 +407,53 @@ static void advance(Value t) {
 #include "marked_blocks.h"
 #include "marked_render.h"
 #include "marked_api.h"
+#include "marked_document.h"
 
 /* Lua closures are callable but cannot be indexed like JavaScript functions. */
-Value zx_marked_member(Value function, Value key) {
+static Value zx_marked_member(Value function, Value key) {
   return zxv_get(function, key);
+}
+
+static void zx_module_init(void) {
+  zxv_types("./marked.types.d.ts");
+  Value api = zx_marked_api();
+  zxv_export("Marked", field(api, "Marked"),
+             "{ new (...options: MarkedExtension[]): Marked }");
+  zxv_export("marked", field(api, "marked"), "MarkedFunction");
+  zxv_export("parse", field(api, "parse"), "MarkedFunction");
+  zxv_export("parseInline", field(api, "parseInline"),
+             "(src: string, options?: MarkedOptions) => any");
+  zxv_export("lexer", field(api, "lexer"),
+             "(src: string, options?: MarkedOptions) => TokensList");
+  zxv_export("parser", field(api, "parser"),
+             "(tokens: Token[], options?: MarkedOptions) => string");
+  zxv_export("defaults", field(api, "defaults"), "MarkedOptions");
+  zxv_export("getDefaults", field(api, "getDefaults"), "() => MarkedOptions");
+  zxv_export("use", field(api, "use"),
+             "(...packs: MarkedExtension[]) => MarkedFunction");
+  zxv_export("setOptions", field(api, "setOptions"),
+             "(options: MarkedOptions) => MarkedFunction");
+  zxv_export("options", field(api, "options"),
+             "(options: MarkedOptions) => MarkedFunction");
+  zxv_export("walkTokens", field(api, "walkTokens"),
+             "(tokens: Token[], callback: (token: Token) => any) => any[]");
+  zxv_export("Lexer", field(api, "Lexer"),
+             "{ new (options?: MarkedOptions): any; lex: (src: string, options?: "
+             "MarkedOptions) => TokensList; lexInline: (src: string, options?: "
+             "MarkedOptions) => Token[]; rules: any }");
+  zxv_export("Parser", field(api, "Parser"),
+             "{ new (options?: MarkedOptions): any; parse: (tokens: Token[], options?: "
+             "MarkedOptions) => string; parseInline: (tokens: Token[], options?: "
+             "MarkedOptions) => string }");
+  zxv_export("Tokenizer", field(api, "Tokenizer"),
+             "{ new (options?: MarkedOptions): any }");
+  zxv_export("Renderer", field(api, "Renderer"),
+             "{ new (options?: MarkedOptions): any }");
+  zxv_export("TextRenderer", field(api, "TextRenderer"), "{ new (): any }");
+  zxv_export("Hooks", field(api, "Hooks"),
+             "{ new (options?: MarkedOptions): any; passThroughHooks: Set<string>; "
+             "passThroughHooksRespectAsync: Set<string> }");
+  zxv_export("createDocument", zxv_bind(createDocument, api), "() => MarkedDocument");
+  zxv_export("member", zxv_callback(zx_marked_member),
+             "(fn: unknown, name: string) => any");
 }

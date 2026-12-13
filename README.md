@@ -3,6 +3,17 @@
 Portable text operations compile into ZX. Public entries include `ascii`,
 `concat`, `fit`, `format`, `markdown`, `marked` and `utf8`.
 
+Each entry is a C module. Its exports serve C, TypeScript and Lua directly.
+The `*.types.d.ts` inputs describe compile-time shapes. Run
+`npm run bindings -- modules/text` in the SDK to update editor declarations.
+
+`utf8.cellWidth(codepoint, ambiguousWide?)` returns the width of one Unicode
+scalar. `utf8.displayWidth(text, ambiguousWide?)` counts terminal cells,
+including combining marks, flag pairs, keycaps, presentation selectors and
+joined emoji. Controls add no cells. The optional flag makes East Asian
+ambiguous characters wide. These are terminal advances, independent of font
+metrics. The xterm `unicode15` provider shares the rules in `cells.h`.
+
 C consumers can include `unicode.h` at build time for Unicode 15.1.0
 classification, without a runtime service or dependency:
 
@@ -22,16 +33,34 @@ classification functions; they do not implement word segmentation or casing.
 The generated ranges retain the Unicode license in the header and
 `UNICODE-LICENSE.txt`. To regenerate, supply an extracted Unicode 15.1.0 UCD
 folder to `python3 tools/unicode.py /path/to/ucd`, then apply the owning
-checkout's C formatter. The generator verifies both input SHA-256 digests;
-it never downloads or substitutes newer data. Sources are
-[UnicodeData.txt](https://www.unicode.org/Public/15.1.0/ucd/UnicodeData.txt) and
-[PropList.txt](https://www.unicode.org/Public/15.1.0/ucd/PropList.txt).
+checkout's C formatter. The generator verifies all four SHA-256 digests.
+It reads the local copies of
+[UnicodeData.txt](https://www.unicode.org/Public/15.1.0/ucd/UnicodeData.txt),
+[PropList.txt](https://www.unicode.org/Public/15.1.0/ucd/PropList.txt),
+[EastAsianWidth.txt](https://www.unicode.org/Public/15.1.0/ucd/EastAsianWidth.txt) and
+[emoji-data.txt](https://www.unicode.org/Public/15.1.0/ucd/emoji/emoji-data.txt).
 
 ## Marked
 
 `ziran/text/marked` provides the Marked 18.4.1 parser, lexer, tokenizers,
 renderers, hooks and extension API. All three frontends call the same portable
 C implementation. The npm package is used only for differential testing.
+
+For an editor, keep one `createDocument()` result per Markdown source. Each
+`parse` receives the entire current source, so callers need no edit offsets.
+The document reuses settled blocks and their HTML, rechecks links and inline
+state, and invalidates the cache on dialect changes. `stats()` reports block
+count and reuse. `parseInline` caches identical synchronous input. Custom
+renderers, hooks, tokenizers and token walkers run on every parse so their
+side effects remain observable.
+
+```ts
+import { createDocument } from "ziran/text/marked";
+
+const document = createDocument();
+const first = document.parse("# Notes\n\nOne");
+const edited = document.parse("# Notes\n\nTwo");
+```
 
 ```ts
 import { Marked, parseInline } from "ziran/text/marked";
