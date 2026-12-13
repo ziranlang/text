@@ -160,9 +160,25 @@ static size_t utf8_sequence(unsigned code, unsigned char *out) {
 
 zx_value zx_text_byte_length(zx_value text) {
   require_string(text, "text.byteLength requires a string");
-  double length = zxv_length(text), count = 0;
-  for (double at = 0; at < length;) {
-    count += (double)utf8_width(utf16_scalar(text, &at, length));
+  /* Start with one byte per UTF-16 unit. Only non-ASCII input needs
+   * extra bytes. A valid pair takes four bytes, a lone surrogate three. */
+  double length = zxv_length(text), count = length;
+  for (double at = 0; at < length; at++) {
+    double unit = zxv_char_code(text, at);
+    if (unit < 128) {
+      continue;
+    }
+    if (unit < 2048) {
+      count++;
+      continue;
+    }
+    count += 2;
+    if (unit >= 0xd800 && unit <= 0xdbff && at + 1 < length) {
+      double next = zxv_char_code(text, at + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        at++;
+      }
+    }
   }
   return zxv_number(count);
 }
@@ -172,6 +188,12 @@ zx_value zx_text_encode_utf8(zx_value text) {
   zx_value result = zxv_array();
   double length = zxv_length(text), out = 0;
   for (double at = 0; at < length;) {
+    double unit = zxv_char_code(text, at);
+    if (unit < 128) {
+      zxv_set(result, zxv_number(out++), zxv_number(unit));
+      at++;
+      continue;
+    }
     unsigned char bytes[4];
     size_t count = utf8_sequence(utf16_scalar(text, &at, length), bytes);
     for (size_t i = 0; i < count; i++) {
