@@ -10,9 +10,12 @@ The `*.types.d.ts` inputs describe compile-time shapes. Run
 `utf8.cellWidth(codepoint, ambiguousWide?)` returns the width of one Unicode
 scalar. `utf8.displayWidth(text, ambiguousWide?)` counts terminal cells,
 including combining marks, flag pairs, keycaps, presentation selectors and
-joined emoji. Controls add no cells. The optional flag makes East Asian
-ambiguous characters wide. These are terminal advances, independent of font
-metrics. The xterm `unicode15` provider shares the rules in `cells.h`.
+joined emoji. Controls and default-ignorable format characters add no cells.
+A skin tone joins the emoji before it and is a wide swatch alone. Visible
+format characters such as Arabic number signs take one cell. The optional
+flag makes East Asian ambiguous characters wide. These are terminal advances,
+independent of font metrics. The xterm `unicode15` provider shares the rules
+in `cells.h`.
 
 C consumers can include `unicode.h` at build time for Unicode 15.1.0
 classification, without a runtime service or dependency:
@@ -33,11 +36,12 @@ classification functions; they do not implement word segmentation or casing.
 The generated ranges retain the Unicode license in the header and
 `UNICODE-LICENSE.txt`. To regenerate, supply an extracted Unicode 15.1.0 UCD
 folder to `python3 tools/unicode.py /path/to/ucd`, then apply the owning
-checkout's C formatter. The generator verifies all four SHA-256 digests.
+checkout's C formatter. The generator verifies all five SHA-256 digests.
 It reads the local copies of
 [UnicodeData.txt](https://www.unicode.org/Public/15.1.0/ucd/UnicodeData.txt),
 [PropList.txt](https://www.unicode.org/Public/15.1.0/ucd/PropList.txt),
-[EastAsianWidth.txt](https://www.unicode.org/Public/15.1.0/ucd/EastAsianWidth.txt) and
+[EastAsianWidth.txt](https://www.unicode.org/Public/15.1.0/ucd/EastAsianWidth.txt),
+[DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt) and
 [emoji-data.txt](https://www.unicode.org/Public/15.1.0/ucd/emoji/emoji-data.txt).
 
 ## Marked

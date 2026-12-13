@@ -43,6 +43,10 @@ static inline unsigned zx_text_properties(unsigned c, unsigned previous,
   if (c >= 0x1f1e6 && c <= 0x1f1ff) {
     return (2 << 1) | ((previous & ZX_TEXT_REGIONAL) ? ZX_TEXT_JOIN : ZX_TEXT_REGIONAL);
   }
+  /* A skin tone recolors the preceding emoji. Alone it is a wide swatch. */
+  if (c >= 0x1f3fb && c <= 0x1f3ff && (previous & ZX_TEXT_PICTURE)) {
+    return ZX_TEXT_PICTURE | (2 << 1) | ZX_TEXT_JOIN;
+  }
   if (c == '#' || c == '*' || (c >= '0' && c <= '9')) {
     return ZX_TEXT_KEY | (width << 1);
   }

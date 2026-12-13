@@ -31,16 +31,18 @@ def main():
     properties = directory / "PropList.txt"
     widths = directory / "EastAsianWidth.txt"
     emoji = directory / "emoji/emoji-data.txt"
+    derived = directory / "DerivedCoreProperties.txt"
     expected = {
+        "DerivedCoreProperties.txt": "f55d0db69123431a7317868725b1fcbf1eab6b265d756d1bd7f0f6d9f9ee108b",
         "EastAsianWidth.txt": "b08191401dc125f4e84ef262a95754faae6b737c79538e17ea9664a63434e94e",
         "emoji-data.txt": "d7aef489c8fe4c14f09ea5695200277c6b93ac82ac60845cdd2161b0d6835cc1",
         "UnicodeData.txt": "2fc713e6a31a87c4850a37fe2caffa4218180fadb5de86b43a143ddb4581fb86",
         "PropList.txt": "05672956317b6296bc2ec3d6cef1f6452b57ff4f2efc6dc55b0a19277d5fcfd1",
     }
-    for path in (data, properties, widths, emoji):
+    for path in (data, properties, widths, emoji, derived):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected[path.name]:
             raise SystemExit(f"Expected the pinned Unicode 15.1.0 {path.name}")
-    alnum, symbol, combining = set(), set(), set()
+    alnum, symbol, combining, formats = set(), set(), set(), set()
     start = None
     for line in data.read_text().splitlines():
         fields = line.split(";")
@@ -54,11 +56,17 @@ def main():
             alnum.update(points)
         elif fields[2][0] in "PS":
             symbol.update(points)
-        elif fields[2] in ("Mn", "Me", "Cf"):
+        elif fields[2] in ("Mn", "Me"):
             combining.update(points)
+        elif fields[2] == "Cf":
+            formats.update(points)
+    # Only default-ignorable format characters are invisible. Arabic number
+    # signs, annotation anchors and hieroglyph controls each occupy a cell.
+    combining.update(formats & property_points(derived, {"Default_Ignorable_Code_Point"}))
     combining.discard(0xad)  # Soft hyphen occupies one cell in terminals.
-    combining.update(range(0x1160, 0x1200))  # medial and trailing Hangul jamo
-    combining.update(property_points(emoji, {"Emoji_Modifier"}))
+    # Medial vowels and final consonants join the preceding Hangul syllable.
+    for first, last in ((0x1160, 0x11ff), (0xd7b0, 0xd7c6), (0xd7cb, 0xd7fb)):
+        combining.update(range(first, last + 1))
     tables = {
         "alnum": alnum,
         "space": property_points(properties, {"White_Space"}),

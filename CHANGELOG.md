@@ -6,6 +6,8 @@
 
 - Share UTF-8 encoding, Unicode 15.1 punctuation and symbol classification,
   and terminal cell widths across text, Marked and the terminal.
+- Count Hangul Jamo Extended-B vowels and finals as joining, visible format
+  characters as one cell and a lone skin tone as a wide swatch.
 - Publish all seven entries directly from C and generate editor declarations.
 
 - Add the portable `marked` entry for C, TypeScript and Lua, including Markdown parsing, token inspection and extensions.
