@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "ziran/text",
+  "license": "BSD-3-Clause",
   "description": "Text helpers: trimming, formatting, UTF-8 and Markdown.",
   "entries": {
     "ascii": {
@@ -41,5 +42,6 @@
       "MARKED-LICENSE.txt",
       "UNICODE-LICENSE.txt"
     ]
-  }
+  },
+  "assets": ["LICENSE"]
 }

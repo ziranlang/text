@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Declare BSD-3-Clause in the package manifest and include the license in the package.
+
 - Reuse Markdown blocks and rendered HTML across edits with `createDocument()`.
 
 - Share UTF-8 encoding, Unicode 15.1 punctuation and symbol classification,
