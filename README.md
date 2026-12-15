@@ -24,11 +24,13 @@ classification, without a runtime service or dependency:
 #include "../text/unicode.h"
 
 int letter_or_number = zx_text_is_alnum(0x754c);
+int decimal_digit = zx_text_is_decimal(0x0665);
 int whitespace = zx_text_is_space(0x202f);
 ```
 
 `zx_text_is_alnum` recognizes the Unicode Letter and Number general categories.
-`zx_text_is_space` recognizes the Unicode `White_Space` property. Both take a
+`zx_text_is_decimal` recognizes category `Nd`, including non-ASCII decimal digits.
+`zx_text_is_space` recognizes the Unicode `White_Space` property. These take a
 Unicode scalar as `uint32_t`, return zero or one, and return zero for surrogates
 and values above U+10FFFF. Results do not depend on the host locale. These are
 classification functions; they do not implement word segmentation or casing.

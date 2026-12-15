@@ -42,7 +42,7 @@ def main():
     for path in (data, properties, widths, emoji, derived):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected[path.name]:
             raise SystemExit(f"Expected the pinned Unicode 15.1.0 {path.name}")
-    alnum, symbol, combining, formats = set(), set(), set(), set()
+    alnum, symbol, combining, formats, decimal = set(), set(), set(), set(), set()
     start = None
     for line in data.read_text().splitlines():
         fields = line.split(";")
@@ -60,6 +60,8 @@ def main():
             combining.update(points)
         elif fields[2] == "Cf":
             formats.update(points)
+        if fields[2] == "Nd":
+            decimal.update(points)
     # Only default-ignorable format characters are invisible. Arabic number
     # signs, annotation anchors and hieroglyph controls each occupy a cell.
     combining.update(formats & property_points(derived, {"Default_Ignorable_Code_Point"}))
@@ -69,6 +71,7 @@ def main():
         combining.update(range(first, last + 1))
     tables = {
         "alnum": alnum,
+        "decimal": decimal,
         "space": property_points(properties, {"White_Space"}),
         "symbol": symbol,
         "combining": combining,
