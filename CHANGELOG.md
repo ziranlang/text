@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Split URI references into borrowed ranges and resolve dot segments with a
+  single path buffer in `uri.h`.
+
 - Share the C99 byte regex engine through `regex.h`. Counted repetitions keep
   capture identities, and long matches use an explicit backtracking stack.
 

@@ -3,6 +3,14 @@
 Portable text operations compile into ZX. Public entries include `ascii`,
 `concat`, `fit`, `format`, `markdown`, `marked` and `utf8`.
 
+`uri.h` separates URI syntax from application policy. `ziran_uri_split` returns
+byte offsets and lengths into the original buffer. An absent query has offset
+zero, while a trailing `?` has a nonzero offset and length zero. Pass an
+undecoded reference so escaped delimiters stay within their components.
+`ziran_uri_merge_path` returns a newly allocated path with dot segments
+removed. Free it after use. The caller chooses whether to collapse empty
+segments in relative paths and handles scheme rules, escaping and validation.
+
 Each entry is a C module. Its exports serve C, TypeScript and Lua directly.
 The `*.types.d.ts` inputs describe compile-time shapes. Run
 `npm run bindings -- modules/text` in the SDK to update editor declarations.

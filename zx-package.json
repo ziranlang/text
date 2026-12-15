@@ -37,6 +37,7 @@
     "include": [
       "ziran_text.h",
       "regex.h",
+      "uri.h",
       "unicode.h",
       "cells.h",
       "encoding.h",
