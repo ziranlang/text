@@ -58,12 +58,15 @@ static inline void ziran_uri_split(const char *s, size_t n, int fragments,
   }
 }
 
+enum { ZIRAN_URI_COLLAPSE_RELATIVE = 1, ZIRAN_URI_POP_ROOT = 2 };
+
 /* Merge a reference path with the base directory and remove dot segments.
  * One caller-owned allocation. Backtracking visits only bytes being removed.
  * Preserve repeated slashes in absolute paths. The caller chooses whether to
- * coalesce interior empty segments in relative references. */
+ * coalesce interior empty segments in relative references and whether a parent
+ * segment can consume the initial empty segment of a path without authority. */
 static inline char *ziran_uri_merge_path(const char *base, const char *ref,
-                                         int authority, int collapse_relative) {
+                                         int authority, int flags) {
   int relative = ref[0] != '/';
   const char *slash = relative ? strrchr(base, '/') : NULL;
   size_t prefix = slash ? (size_t)(slash - base + 1) : 0;
@@ -94,9 +97,11 @@ static inline char *ziran_uri_merge_path(const char *base, const char *ref,
         while (pos > root && out[pos - 1] != '/') {
           pos--;
         }
+      } else if (!authority && (flags & ZIRAN_URI_POP_ROOT)) {
+        pos = root = 0;
       }
     } else if (!(size == 1 && out[start] == '.') &&
-               !(size == 0 && relative && collapse_relative)) {
+               !(size == 0 && relative && (flags & ZIRAN_URI_COLLAPSE_RELATIVE))) {
       if (pos != start && size) {
         memmove(out + pos, out + start, size);
       }
