@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Share the C99 byte regex engine through `regex.h`. Counted repetitions keep
+  capture identities, and long matches use an explicit backtracking stack.
+
 - Declare BSD-3-Clause in the package manifest and include the license in the package.
 
 - Reuse Markdown blocks and rendered HTML across edits with `createDocument()`.

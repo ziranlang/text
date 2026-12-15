@@ -46,6 +46,39 @@ It reads the local copies of
 [DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt) and
 [emoji-data.txt](https://www.unicode.org/Public/15.1.0/ucd/emoji/emoji-data.txt).
 
+## Regular expressions in C99
+
+Include `../text/regex.h` to compile a byte pattern once and search independent
+buffers. Both lengths are explicit, so the buffers can contain zero bytes.
+
+```c
+#include "../text/regex.h"
+
+ZxRegexError error;
+const char pattern[] = "(?P<pair>[a-z]{2}){2}";
+ZxRegex *program = zx_regex_compile(pattern, sizeof pattern - 1, 0, &error);
+if (program) {
+  ZxRegexMatch match;
+  if (zx_regex_search(program, "--abcd", 6, 0, 0, 0, &match)) {
+    /* Group 0 spans [2, 6). Group 1 is the final pair, [4, 6). */
+  }
+  zx_regex_free(program);
+}
+```
+
+The search arguments after the buffer length are the starting byte offset,
+`anchored` to require that start, and `fullmatch` to require the end of the
+buffer. Set both flags to match the entire region. Unmatched groups have
+start and end offsets of `-1`. A failed search with `match.error == ZX_REGEX_OK`
+means no match. Other errors indicate a resource limit or allocation failure.
+
+The engine supports alternation, classes, anchors, greedy and lazy repetition,
+named and numbered captures and single-digit numeric backreferences. Word,
+digit and space classes and case folding use ASCII. Compile flags are
+`ZX_REGEX_IGNORECASE`, `ZX_REGEX_MULTILINE`, `ZX_REGEX_DOTALL` and
+`ZX_REGEX_VERBOSE`. Limits are 31 capture groups, 96 levels of nesting,
+128 classes, 2,048 compiled nodes and 200,000 steps per candidate start.
+
 ## Marked
 
 `ziran/text/marked` provides the Marked 18.4.1 parser, lexer, tokenizers,

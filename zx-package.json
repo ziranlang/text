@@ -2,7 +2,7 @@
   "format": 1,
   "name": "ziran/text",
   "license": "BSD-3-Clause",
-  "description": "Text helpers: trimming, formatting, UTF-8 and Markdown.",
+  "description": "Text helpers for trimming, formatting, UTF-8, regular expressions and Markdown.",
   "entries": {
     "ascii": {
       "source": "ascii.c",
@@ -36,6 +36,7 @@
   "hosts": {
     "include": [
       "ziran_text.h",
+      "regex.h",
       "unicode.h",
       "cells.h",
       "encoding.h",
