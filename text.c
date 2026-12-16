@@ -129,6 +129,7 @@ zx_value zx_text_filled(zx_value text, zx_value first, zx_value second) {
 
 zx_value zx_text_byte_length(zx_value text) {
   require_string(text, "text.byteLength requires a string");
+  text = zxv_to_string(text);
   /* Start with one byte per UTF-16 unit. Only non-ASCII input needs
    * extra bytes. A valid pair takes four bytes, a lone surrogate three. */
   double length = zxv_length(text), count = length;
@@ -154,7 +155,7 @@ zx_value zx_text_byte_length(zx_value text) {
 
 zx_value zx_text_encode_utf8(zx_value text) {
   require_string(text, "text.encodeUtf8 requires a string");
-  return zx_text_utf8_bytes(text);
+  return zx_text_utf8_bytes(zxv_to_string(text));
 }
 
 static int octet(zx_value array, double index) {

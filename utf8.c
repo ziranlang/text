@@ -12,6 +12,7 @@ static zx_value cell_width(zx_value codepoint, zx_value ambiguous) {
 
 static zx_value display_width(zx_value text, zx_value ambiguous) {
   require_string(text, "text.displayWidth requires a string");
+  text = zxv_to_string(text);
   double length = zxv_length(text), cells = 0;
   unsigned last = 0;
   for (double at = 0; at < length;) {

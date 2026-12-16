@@ -15,6 +15,12 @@ Each entry is a C module. Its exports serve C, TypeScript and Lua directly.
 The `*.types.d.ts` inputs describe compile-time shapes. Run
 `npm run bindings -- modules/text` in the SDK to update editor declarations.
 
+`utf8.byteLength(text)` counts the bytes that `utf8.encodeUtf8(text)` writes.
+For example, `"café"` takes five bytes and `"😀"` takes four. These text
+operations and `displayWidth` interpret Lua strings as UTF-8, replacing invalid
+sequences with U+FFFD. Use `utf8.decodeUtf8(bytes)` for strict decoding. It
+returns `undefined` for malformed UTF-8 or values outside the byte range.
+
 `utf8.cellWidth(codepoint, ambiguousWide?)` returns the width of one Unicode
 scalar. `utf8.displayWidth(text, ambiguousWide?)` counts terminal cells,
 including combining marks, flag pairs, keycaps, presentation selectors and

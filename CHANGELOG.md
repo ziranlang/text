@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Decode Lua byte strings once before measuring UTF-8 size, encoding text or
+  counting display cells. `byteLength("café")` now returns 5 in Lua.
+
 - Share balanced string construction between CSV and JSON, and diagnostic
   type names between time and internationalization.
 
