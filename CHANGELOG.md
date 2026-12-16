@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Expose inert HTML fragment trees through `html_format`, sharing the native
+  renderer's C99 tree builder, tokenizer and character references. Decode Lua
+  UTF-8 input once and preserve parsed links, images, attributes and Unicode.
+
 - Extend the shared Markdown C99 parser and renderer to pass all 652 official
   CommonMark 0.31.2 and 677 published GFM 0.29-gfm examples with exact HTML.
   Keep explicit dialect and extension policies, full HTML5 named entities,

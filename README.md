@@ -1,7 +1,9 @@
 # Text
 
 Portable text operations compile into ZX. Public entries include `ascii`,
-`concat`, `fit`, `format`, `markdown`, `markdown_format`, `marked` and `utf8`.
+`concat`, `fit`, `format`, `html_format`, `markdown`, `markdown_format`, `marked`
+and `utf8`. See [HTML fragments](HTML-README.md) for the shared inert HTML tree
+API used by document viewers and the native renderer.
 
 `uri.h` separates URI syntax from application policy. `ziran_uri_split` returns
 byte offsets and lengths into the original buffer. An absent query has offset

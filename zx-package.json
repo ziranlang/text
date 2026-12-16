@@ -35,6 +35,10 @@
     "utf8": {
       "source": "utf8.c",
       "kind": "library"
+    },
+    "html_format": {
+      "source": "html_format.c",
+      "kind": "library"
     }
   },
   "hosts": {
@@ -58,11 +62,22 @@
       "cells.h",
       "encoding.h",
       "MARKED-LICENSE.txt",
-      "UNICODE-LICENSE.txt"
+      "UNICODE-LICENSE.txt",
+      "html/document.c",
+      "html/document.h",
+      "html/internal.h",
+      "html/storage.c",
+      "html/references.c",
+      "html/tokenizer.c",
+      "html/reflection.c",
+      "html/reflected_strings.h",
+      "html/foreign.h",
+      "html/named-references.inc"
     ]
   },
   "assets": [
     "LICENSE",
-    "PYTHON-LICENSE.txt"
+    "PYTHON-LICENSE.txt",
+    "HTML-README.md"
   ]
 }
