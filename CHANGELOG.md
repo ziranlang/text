@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Share balanced string construction between CSV and JSON, and diagnostic
+  type names between time and internationalization.
+
 - Split URI references into borrowed ranges and resolve dot segments with a
   single path buffer in `uri.h`.
 
