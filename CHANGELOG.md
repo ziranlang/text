@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Extract the complete Markdown block/inline grammar and HTML traversal into
+  a shared portable core. Add neutral document and inline trees through
+  `markdown_format` and the C99 `markdown_document.h` API. Reuse the core from
+  Marked and UI/editor spans while retaining Marked defaults and callbacks.
+
 - Decode Lua byte strings once before measuring UTF-8 size, encoding text or
   counting display cells. `byteLength("café")` now returns 5 in Lua.
 

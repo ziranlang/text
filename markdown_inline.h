@@ -2,19 +2,9 @@
 static Value inlineTokens(Value lexer, Value s, Value tokens);
 
 static int closingTicks(Value s, int start) {
-  int first = repeat(s, start, '`');
-  for (int i = first; i < length(s);) {
-    i = find(s, i, "`");
-    if (i < 0) {
-      break;
-    }
-    int after = repeat(s, i, '`');
-    if (after - i == first - start) {
-      return after;
-    }
-    i = after;
-  }
-  return -1;
+  ZxMarkdownSource input = formatSource(&s);
+  ZxMarkdownCode code;
+  return zx_md_code(&input, start, input.length, &code) ? (int)code.raw.end : -1;
 }
 
 static int tagEnd(Value s);
@@ -194,7 +184,9 @@ static Value linkToken(Value lexer, Value s, Value links, bool reference) {
         emitted = field(state, "linkEmitted"), raw = field(state, "inRawBlock");
   set(state, "inLink", boolean(true));
   set(state, "linkEmitted", boolean(false));
-  Value text = replace(replace(content, "\\[", "["), "\\]", "]");
+  Value text = flag(field(lexer, "options"), "sourcePositions")
+                   ? content
+                   : replace(replace(content, "\\[", "["), "\\]", "]");
   Value children = inlineTokens(lexer, text, array());
   bool nested = flag(state, "linkEmitted");
   set(state, "inLink", outer);

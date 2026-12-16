@@ -1,41 +1,21 @@
 static Value blockTokens(Value lexer, Value source, Value tokens, bool top);
 
 static bool ruleLine(Value s, int a, int e) {
-  int marker = ch(s, a), count = 0;
-  if (!oneof(marker, "-_*")) {
-    return false;
-  }
-  for (int i = a; i < e; i++) {
-    if (ch(s, i) == marker) {
-      count++;
-    } else if (!blank(ch(s, i))) {
-      return false;
-    }
-  }
-  return count >= 3;
+  ZxMarkdownSource input = formatSource(&s);
+  ZxMarkdownMarker marker;
+  return zx_md_rule(&input, a, e, &marker);
 }
 
 static int headingEnd(Value s, int a, int end, bool pedantic) {
-  int b = repeat(s, a, '#');
-  return b > a && b - a <= 6 && (b == end || blank(ch(s, b)) || pedantic) ? b : 0;
+  ZxMarkdownSource input = formatSource(&s);
+  ZxMarkdownMarker marker;
+  return zx_md_heading(&input, a, end, pedantic, &marker) ? (int)marker.marker.end : 0;
 }
 
 static int fenceEnd(Value s, int a, int end) {
-  int c = ch(s, a);
-  if (!oneof(c, "`~")) {
-    return 0;
-  }
-  int b = repeat(s, a, c);
-  if (b - a < 3) {
-    return 0;
-  }
-  if (c == '`') {
-    int backtick = find(s, b, "`");
-    if (backtick >= 0 && backtick < end) {
-      return 0;
-    }
-  }
-  return b;
+  ZxMarkdownSource input = formatSource(&s);
+  ZxMarkdownMarker marker;
+  return zx_md_fence(&input, a, end, true, &marker) ? (int)marker.marker.end : 0;
 }
 
 static Value fenced(Value s, int indent, int first) {
@@ -142,26 +122,15 @@ static bool bullet(Value s, int i, Bullet *b) {
   if (indentColumns(s, i, a, 0) > 3) {
     return false;
   }
-  b->ordered = digit(ch(s, p));
-  b->start = 0;
-  if (b->ordered) {
-    while (digit(ch(s, p))) {
-      if (p - a >= 9) {
-        return false;
-      }
-      b->start = b->start * 10 + ch(s, p++) - '0';
-    }
-    if (!oneof(ch(s, p), ".)")) {
-      return false;
-    }
-  } else if (!oneof(ch(s, p), "-+*")) {
+  ZxMarkdownSource input = formatSource(&s);
+  ZxMarkdownMarker marker;
+  if (!zx_md_list_marker(&input, a, endline(s, a), &marker)) {
     return false;
   }
-  b->marker = ch(s, p++);
-  b->markerEnd = p;
-  if (ch(s, p) && ch(s, p) != '\n' && !blank(ch(s, p))) {
-    return false;
-  }
+  b->ordered = marker.ordered;
+  b->start = (int)marker.number;
+  b->marker = (int)marker.character;
+  p = b->markerEnd = (int)marker.marker.end;
   int end = skip(s, p), padding = indentColumns(s, p, end, p - i) - (p - i);
   b->content = end;
   if (!ch(s, end) || ch(s, end) == '\n' || padding > 4) {

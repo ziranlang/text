@@ -1,11 +1,9 @@
 #include "value.h"
+#include "markdown_format.h"
 
 #include <math.h>
 #include <stdbool.h>
 #include <string.h>
-
-#define MAX_RUNS 64
-#define MAX_LINKS 16
 
 typedef struct {
   zx_value text;
@@ -16,25 +14,11 @@ enum { PLAIN, STRONG, EMPHASIS, CODE, LINK, STRONG_EMPHASIS };
 
 enum { PARAGRAPH, HEADING, QUOTE, BULLET, ORDERED, CODE_BLOCK, RULE, BLANK };
 
-enum { CODE_TOKEN, LINK_TOKEN, IMAGE_TOKEN };
-
 typedef struct {
   zx_value styles[6], kinds[8], span_keys[3], line_keys[8], cursor_keys[4],
       step_keys[2], syntax;
   bool editing;
 } Markdown;
-
-typedef struct {
-  size_t start, end, available, opening, closing;
-  long strong_opened, strong_closed, emphasis_opened, emphasis_closed;
-  unsigned marker;
-  bool can_open, can_close;
-} Delimiter;
-
-typedef struct {
-  size_t start, end, from, to;
-  int kind;
-} Token;
 
 typedef struct {
   size_t offset;
@@ -72,6 +56,7 @@ static void markdown(Markdown *m) {
 
 static void source(Source *input, zx_value text) {
   require_string(text, "Markdown requires text");
+  text = zxv_to_string(text);
   input->text = text;
   input->start = 0;
   input->length = (size_t)zxv_length(text);
@@ -86,6 +71,14 @@ static unsigned at_code(const Source *s, size_t at) {
   return at < s->length ? (unsigned)zxv_char_code(s->text, (double)(s->start + at)) : 0;
 }
 
+static unsigned format_read(const void *context, size_t offset) {
+  return at_code((const Source *)context, offset);
+}
+
+static ZxMarkdownSource format_source(const Source *source) {
+  return (ZxMarkdownSource){source, source->length, format_read};
+}
+
 static zx_value object(const zx_value *keys, const zx_value *items, size_t count) {
   zx_value result = zxv_object();
   for (size_t i = 0; i < count; i++) {
@@ -96,15 +89,6 @@ static zx_value object(const zx_value *keys, const zx_value *items, size_t count
 
 static bool blank(unsigned code) {
   return code == ' ' || code == '\t';
-}
-
-static bool punctuation(unsigned code) {
-  return (code >= 33 && code <= 47) || (code >= 58 && code <= 64) ||
-         (code >= 91 && code <= 96) || (code >= 123 && code <= 126);
-}
-
-static bool escaped(const Source *s, size_t at, size_t end) {
-  return at_code(s, at) == '\\' && at + 1 < end && punctuation(at_code(s, at + 1));
 }
 
 static size_t skip_blanks(const Source *s, size_t at, size_t end) {
@@ -125,135 +109,19 @@ static size_t run_end(const Source *s, size_t at, size_t end, unsigned marker) {
  * offsets as the native caret. Paired markers can be nested. */
 static void syntax(Markdown *m, size_t start, size_t from, size_t to, size_t end) {
   if (m->editing) {
+    size_t count = (size_t)zxv_length(m->syntax);
+    if (count >= 4 &&
+        zxv_as_number(zxv_get(m->syntax, zxv_number(count - 3))) == (double)start &&
+        zxv_as_number(zxv_get(m->syntax, zxv_number(count - 2))) == (double)end) {
+      zxv_set(m->syntax, zxv_number(count - 3), zxv_number(from));
+      zxv_set(m->syntax, zxv_number(count - 2), zxv_number(to));
+      return;
+    }
     push(m->syntax, zxv_number(start));
     push(m->syntax, zxv_number(from));
     push(m->syntax, zxv_number(to));
     push(m->syntax, zxv_number(end));
   }
-}
-
-static zx_value unescape(Markdown *m, const Source *s, size_t start, size_t end) {
-  size_t at = start;
-  while (at < end && !escaped(s, at, end)) {
-    at++;
-  }
-  if (at == end) {
-    return slice(s, start, end);
-  }
-  zx_value parts = zxv_array();
-  push(parts, slice(s, start, at));
-  syntax(m, at, at + 1, at + 2, at + 2);
-  start = ++at;
-  while (at < end) {
-    if (escaped(s, at, end)) {
-      push(parts, slice(s, start, at));
-      syntax(m, at, at + 1, at + 2, at + 2);
-      start = ++at;
-    }
-    at++;
-  }
-  push(parts, slice(s, start, end));
-  return join_parts(parts, 0, zxv_length(parts));
-}
-
-static void delimiter(Delimiter *run, const Source *s, size_t start, size_t end,
-                      size_t from, size_t to) {
-  unsigned marker = at_code(s, start);
-  bool before_space = start == from || blank(at_code(s, start - 1));
-  bool after_space = end == to || blank(at_code(s, end));
-  bool before_punctuation = !before_space && punctuation(at_code(s, start - 1));
-  bool after_punctuation = !after_space && punctuation(at_code(s, end));
-  bool left =
-      !after_space && (!after_punctuation || before_space || before_punctuation);
-  bool right =
-      !before_space && (!before_punctuation || after_space || after_punctuation);
-  memset(run, 0, sizeof *run);
-  run->start = start;
-  run->end = end;
-  run->available = end - start;
-  run->marker = marker;
-  run->can_open = left && (marker == '*' || !right || before_punctuation);
-  run->can_close = right && (marker == '*' || !left || after_punctuation);
-}
-
-static void pair_delimiters(Markdown *m, Delimiter *runs, size_t count) {
-  for (size_t at = 0; at < count; at++) {
-    Delimiter *closer = &runs[at];
-    if (!closer->can_close) {
-      continue;
-    }
-    for (size_t prior = at; closer->available && prior > 0;) {
-      Delimiter *opener = &runs[--prior];
-      size_t open_length = opener->end - opener->start;
-      size_t close_length = closer->end - closer->start;
-      bool blocked = (opener->can_close || closer->can_open) &&
-                     (open_length + close_length) % 3 == 0 && open_length % 3 != 0;
-      if (!opener->can_open || !opener->available || opener->marker != closer->marker ||
-          blocked) {
-        continue;
-      }
-      for (size_t between = prior + 1; between < at; between++) {
-        runs[between].can_open = false;
-      }
-      size_t matched =
-          opener->available < closer->available ? opener->available : closer->available;
-      size_t from = opener->end - opener->opening, to = closer->start + closer->closing;
-      syntax(m, from - matched, from, to, to + matched);
-      opener->available -= matched;
-      closer->available -= matched;
-      opener->opening += matched;
-      closer->closing += matched;
-      opener->strong_opened += (long)(matched / 2);
-      closer->strong_closed += (long)(matched / 2);
-      opener->emphasis_opened += (long)(matched % 2);
-      closer->emphasis_closed += (long)(matched % 2);
-    }
-  }
-}
-
-static bool link_at(const Source *s, size_t start, size_t end, Token *token) {
-  bool image = at_code(s, start) == '!';
-  size_t from = start + (image ? 2 : 1), to = from;
-  while (to < end && at_code(s, to) != ']' && at_code(s, to) != '[') {
-    to += escaped(s, to, end) ? 2 : 1;
-  }
-  if (at_code(s, to) != ']' || to + 1 >= end || at_code(s, to + 1) != '(') {
-    return false;
-  }
-  size_t close = to + 2;
-  while (close < end && at_code(s, close) != ')' && !blank(at_code(s, close))) {
-    close++;
-  }
-  if (close >= end || close == to + 2 || at_code(s, close) != ')') {
-    return false;
-  }
-  token->start = start;
-  token->end = close + 1;
-  token->from = from;
-  token->to = to;
-  token->kind = image ? IMAGE_TOKEN : LINK_TOKEN;
-  return true;
-}
-
-static bool code_at(const Source *s, size_t start, size_t from, size_t end,
-                    Token *token) {
-  for (size_t at = from; at < end;) {
-    if (at_code(s, at) != '`') {
-      at++;
-      continue;
-    }
-    size_t close = run_end(s, at, end, '`');
-    if (close - at == from - start) {
-      token->start = start;
-      token->end = close;
-      token->from = from;
-      token->to = at;
-      token->kind = CODE_TOKEN;
-      return true;
-    }
-    at = close;
-  }
-  return false;
 }
 
 static void span(Markdown *m, zx_value spans, zx_value text, int style, bool image) {
@@ -268,173 +136,86 @@ static int styled(long strong, long emphasis, int base) {
   return emphasis > 0 ? EMPHASIS : base;
 }
 
-static void inline_spans(Markdown *m, zx_value spans, const Source *s, size_t from,
-                         size_t to, int base, long strong, long emphasis,
-                         bool allow_links);
+static zx_value node_field(zx_value node, const char *key) {
+  return zxv_get(node, zxv_string(key));
+}
 
-static size_t inline_batch(Markdown *m, zx_value spans, const Source *s, size_t from,
-                           size_t to, int base, long strong, long emphasis,
-                           bool allow_links) {
-  Delimiter runs[MAX_RUNS];
-  Token tokens[MAX_RUNS + MAX_LINKS];
-  size_t run_count = 0, token_count = 0, links = 0, link_attempts = 0,
-         code_attempts = 0;
-  for (size_t at = from; at < to;) {
-    if (escaped(s, at, to)) {
-      at += 2;
-      continue;
-    }
-    unsigned marker = at_code(s, at);
-    size_t end = at + 1;
-    bool found = false;
-    Token token;
-    if (marker == '`') {
-      end = run_end(s, at, to, marker);
-      if (code_attempts < MAX_RUNS) {
-        code_attempts++;
-        found = code_at(s, at, end, to, &token);
+/* Project the shared inline tree into display spans and caret marker ranges.
+ * Source lengths, not normalized display text, advance the caret. */
+static void node_spans(Markdown *m, zx_value spans, zx_value nodes, size_t offset,
+                       int base, long strong, long emphasis) {
+  for (size_t i = 0; i < (size_t)zxv_length(nodes); i++) {
+    zx_value node = zxv_get(nodes, zxv_number(i));
+    zx_value raw = node_field(node, "source"), text = node_field(node, "text");
+    zx_value kind = node_field(node, "kind"), children = node_field(node, "children");
+    size_t width = (size_t)zxv_length(raw), opening = 0, closing = 0;
+    bool is_strong = zxv_equal(kind, zxv_string("strong"));
+    bool is_em = zxv_equal(kind, zxv_string("em"));
+    bool link = zxv_equal(kind, zxv_string("link"));
+    bool image = zxv_equal(kind, zxv_string("image"));
+    bool code = zxv_equal(kind, zxv_string("codespan"));
+    bool escape = zxv_equal(kind, zxv_string("escape"));
+    if (is_strong || is_em) {
+      opening = closing = is_strong ? 2 : 1;
+    } else if (code) {
+      while (opening < width && zxv_char_code(raw, opening) == '`') {
+        opening++;
       }
-    } else if (allow_links && links < MAX_LINKS && link_attempts < MAX_RUNS &&
-               (marker == '[' || (marker == '!' && at_code(s, at + 1) == '['))) {
-      link_attempts++;
-      found = link_at(s, at, to, &token);
-      links += found;
-    } else if (marker == '*' || marker == '_') {
-      end = run_end(s, at, to, marker);
-      if (run_count == MAX_RUNS) {
-        // Keep complete pairs when a long paragraph fills the delimiter
-        // table. Start the next bounded batch at this unconsumed marker.
-        to = at;
-        break;
-      }
-      delimiter(&runs[run_count++], s, at, end, from, to);
+      closing = opening;
+    } else if (escape) {
+      opening = 1;
+    } else if (link && zxv_char_code(raw, 0) == '[') {
+      opening = 1;
+      size_t label = (size_t)zxv_length(text);
+      closing = width > label + opening ? width - label - opening : 0;
+    } else if (link && zxv_char_code(raw, 0) == '<') {
+      opening = closing = 1;
     }
-    if (found) {
-      memcpy(&tokens[token_count++], &token, sizeof token);
-      end = token.end;
+    if (opening || closing) {
+      syntax(m, offset, offset + opening, offset + width - closing, offset + width);
     }
-    at = end;
+    if (image) {
+      span(m, spans, raw, styled(strong, emphasis, base), true);
+    } else if (zxv_length(children)) {
+      node_spans(m, spans, children, offset + opening, link ? LINK : base,
+                 strong + is_strong, emphasis + is_em);
+    } else if (zxv_is_string(text)) {
+      zx_value displayed = code ? text_slice(raw, opening, width - closing) : text;
+      span(m, spans, displayed, code ? CODE : styled(strong, emphasis, base), false);
+    } else if (zxv_equal(kind, zxv_string("br"))) {
+      span(m, spans, zxv_string("\n"), base, false);
+    }
+    offset += width;
   }
-  pair_delimiters(m, runs, run_count);
-  size_t start = from, run_index = 0, token_index = 0;
-  while (run_index < run_count || token_index < token_count) {
-    bool next_run =
-        run_index < run_count && (token_index == token_count ||
-                                  runs[run_index].start < tokens[token_index].start);
-    if (next_run && !runs[run_index].opening && !runs[run_index].closing) {
-      run_index++;
-      continue;
-    }
-    size_t end = next_run ? runs[run_index].start : tokens[token_index].start;
-    int style = styled(strong, emphasis, base);
-    if (start < end) {
-      span(m, spans, unescape(m, s, start, end), style, false);
-    }
-    if (next_run) {
-      Delimiter *run = &runs[run_index++];
-      strong -= run->strong_closed;
-      emphasis -= run->emphasis_closed;
-      if (run->available) {
-        span(m, spans, slice(s, run->start + run->closing, run->end - run->opening),
-             styled(strong, emphasis, base), false);
-      }
-      strong += run->strong_opened;
-      emphasis += run->emphasis_opened;
-      start = run->end;
-    } else {
-      Token *token = &tokens[token_index++];
-      if (token->kind != IMAGE_TOKEN) {
-        syntax(m, token->start, token->from, token->to, token->end);
-      }
-      if (token->kind == LINK_TOKEN) {
-        inline_spans(m, spans, s, token->from, token->to, LINK, strong, emphasis,
-                     false);
-      } else if (token->kind == IMAGE_TOKEN) {
-        span(m, spans, slice(s, token->start, token->end), style, true);
-      } else {
-        span(m, spans, slice(s, token->from, token->to), CODE, false);
-      }
-      start = token->end;
-    }
-  }
-  if (start < to) {
-    span(m, spans, unescape(m, s, start, to), styled(strong, emphasis, base), false);
-  }
-  return to;
 }
 
 static void inline_spans(Markdown *m, zx_value spans, const Source *s, size_t from,
                          size_t to, int base, long strong, long emphasis,
                          bool allow_links) {
-  while (from < to) {
-    from = inline_batch(m, spans, s, from, to, base, strong, emphasis, allow_links);
-  }
-}
-
-static size_t heading_end(const Source *s, size_t start, size_t end) {
-  size_t tail = end;
-  while (tail > start && blank(at_code(s, tail - 1))) {
-    tail--;
-  }
-  size_t after = tail;
-  while (tail > start && at_code(s, tail - 1) == '#') {
-    tail--;
-  }
-  if (tail == after || (tail > start && !blank(at_code(s, tail - 1)))) {
-    return end;
-  }
-  while (tail > start && blank(at_code(s, tail - 1))) {
-    tail--;
-  }
-  return tail;
-}
-
-static size_t rule_end(const Source *s, size_t from, size_t end, unsigned marker) {
-  size_t count = 0, last = from;
-  for (size_t at = from; at < end; at++) {
-    if (at_code(s, at) == marker) {
-      count++;
-      last = at + 1;
-    } else if (!blank(at_code(s, at))) {
-      return from;
-    }
-  }
-  return count >= 3 ? last : from;
+  (void)allow_links;
+  zx_value nodes = zxv_call2(zxv_import("./markdown_format.c", "parseInline"),
+                             slice(s, from, to), zxv_undefined());
+  node_spans(m, spans, nodes, from, base, strong, emphasis);
 }
 
 static bool bullet(unsigned marker) {
   return marker == '-' || marker == '*' || marker == '+';
 }
 
-static size_t list_end(const Source *s, size_t from, size_t end) {
-  size_t at = from + 1;
-  if (!bullet(at_code(s, from))) {
-    at = from;
-    while (at < end && at - from < 10 && at_code(s, at) >= '0' &&
-           at_code(s, at) <= '9') {
-      at++;
-    }
-    if (at == from || at - from > 9 ||
-        (at_code(s, at) != '.' && at_code(s, at) != ')')) {
-      return from;
-    }
-    at++;
-  }
-  return at == end || blank(at_code(s, at)) ? at : from;
-}
-
 static void preview(Markdown *m, const Source *s, size_t start, size_t end,
                     zx_value *parts) {
   size_t from = 0, to = end;
   unsigned first = at_code(s, start);
+  ZxMarkdownSource input = format_source(s);
+  ZxMarkdownMarker marker;
   if (first == '#') {
-    size_t after = run_end(s, start, end, first);
-    if (after - start <= 6 && (after == end || blank(at_code(s, after)))) {
+    if (zx_md_heading(&input, start, end, false, &marker)) {
+      size_t after = marker.marker.end;
       parts[1] = m->kinds[HEADING];
       parts[2] = zxv_number((double)(after - start));
       parts[3] = slice(s, start, after);
       from = skip_blanks(s, after, end);
-      to = heading_end(s, from, end);
+      to = zx_md_heading_content_end(&input, from, end);
     }
   } else if (first == '>') {
     parts[1] = m->kinds[QUOTE];
@@ -445,15 +226,15 @@ static void preview(Markdown *m, const Source *s, size_t start, size_t end,
     }
   } else {
     if (first == '-' || first == '*' || first == '_') {
-      size_t after = rule_end(s, start, end, first);
-      if (after != start) {
+      if (zx_md_rule(&input, start, end, &marker)) {
+        size_t after = marker.marker.end;
         parts[1] = m->kinds[RULE];
         parts[3] = slice(s, start, after);
         return;
       }
     }
-    size_t after = list_end(s, start, end);
-    if (after != start) {
+    if (zx_md_list_marker(&input, start, end, &marker)) {
+      size_t after = marker.marker.end;
       parts[1] = m->kinds[bullet(first) ? BULLET : ORDERED];
       parts[3] = slice(s, start, after);
       from = skip_blanks(s, after, end);
@@ -498,18 +279,13 @@ static zx_value read_line(Markdown *m, const Source *full, Cursor *cursor,
   size_t start = skip_blanks(s, 0, end);
   size_t spaces = run_end(s, 0, end, ' ');
   unsigned first = at_code(s, start);
-  bool fence_start = start == spaces && start <= 3 && (first == '`' || first == '~');
-  size_t after = fence_start ? run_end(s, start, end, first) : start;
+  ZxMarkdownSource input = format_source(s);
+  ZxMarkdownMarker marker;
+  bool candidate =
+      start == spaces && start <= 3 && zx_md_fence(&input, start, end, false, &marker);
+  size_t after = candidate ? marker.marker.end : start;
   size_t count = after - start;
-  bool backtick_suffix = false;
-  if (first == '`' && count >= 3) {
-    for (size_t i = after; i < end; i++) {
-      if (at_code(s, i) == '`') {
-        backtick_suffix = true;
-        break;
-      }
-    }
-  }
+  bool opening = candidate && zx_md_fence(&input, start, end, true, &marker);
   if (zxv_length(cursor->fence_value)) {
     parts[1] = m->kinds[CODE_BLOCK];
     if (cursor->fence == first && (double)count >= cursor->width &&
@@ -526,7 +302,7 @@ static zx_value read_line(Markdown *m, const Source *full, Cursor *cursor,
         span(m, parts[4], slice(s, content, end), CODE, false);
       }
     }
-  } else if (count >= 3 && !backtick_suffix) {
+  } else if (opening) {
     parts[1] = m->kinds[CODE_BLOCK];
     parts[3] = slice(s, start, after);
     cursor->fence = first;

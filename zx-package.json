@@ -24,6 +24,10 @@
       "source": "marked.c",
       "kind": "library"
     },
+    "markdown_format": {
+      "source": "markdown_format.c",
+      "kind": "library"
+    },
     "markdown": {
       "source": "markdown.c",
       "kind": "library"
@@ -36,6 +40,14 @@
   "hosts": {
     "include": [
       "ziran_text.h",
+      "markdown_format.h",
+      "markdown_document.h",
+      "markdown_parser.h",
+      "markdown_values.h",
+      "markdown_policy.h",
+      "markdown_blocks.h",
+      "markdown_inline.h",
+      "markdown_render.h",
       "regex.h",
       "uri.h",
       "rope.h",

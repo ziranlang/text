@@ -1,14 +1,3 @@
-static Value createLexer(Value options) {
-  Value tokens = array();
-  set(tokens, "links", zxv_object());
-  return record("tokens", tokens, "inlineQueue", array(), "state",
-                record("inLink", boolean(false), "inRawBlock", boolean(false),
-                       "linkEmitted", boolean(false), "linkParenPossible",
-                       boolean(true), "inBlockquote", boolean(false), "top",
-                       boolean(true)),
-                "options", options);
-}
-
 #include "marked_rules.h"
 
 static Value grammar, otherRules, constructors;

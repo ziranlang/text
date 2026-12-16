@@ -1,7 +1,7 @@
 # Text
 
 Portable text operations compile into ZX. Public entries include `ascii`,
-`concat`, `fit`, `format`, `markdown`, `marked` and `utf8`.
+`concat`, `fit`, `format`, `markdown`, `markdown_format`, `marked` and `utf8`.
 
 `uri.h` separates URI syntax from application policy. `ziran_uri_split` returns
 byte offsets and lengths into the original buffer. An absent query has offset
@@ -143,3 +143,54 @@ exposes regular expression sources, flags, `lastIndex`, `exec` and `test`
 through ZX objects. Parsing itself uses C scanners. The renderer preserves
 raw HTML, so treat output from untrusted Markdown as untrusted HTML.
 See `MARKED-LICENSE.txt` for upstream attribution.
+
+## Shared Markdown format
+
+`markdown_format` exposes `parseDocument(source, options?)`,
+`parseInline(source, options?)` and `renderHtml(document, options?)`. Its neutral
+nodes have `kind`, original normalized `source`, optional `text`, `attributes`
+and `children`. Documents contain `children`, resolved `references` and the
+explicit dialect `options`. Change nodes before rendering to transform a
+parsed document. Lists contain item nodes; tables contain row nodes whose
+children are cells. The generic defaults disable GFM, breaks and pedantic mode.
+`renderHtml` uses the document's options unless an override is supplied.
+
+C99 clients may include `markdown_document.h` and use `ZxMarkdownDialect`,
+`ZxMarkdownDocument`, `zx_markdown_parse`, `zx_markdown_inline` and
+`zx_markdown_html`. Strings and neutral child arrays are portable `zx_value`
+values managed by the ZX runtime. This header requires the ZX value API;
+it is not a standalone native string parser. `markdown_format.h` separately
+provides allocation-free, runtime-independent range recognition through a
+character reader. All ranges use reader units; ZX consumers use UTF-16 units.
+
+The complete block/inline grammar and HTML traversal now live in
+`markdown_parser.h`, `markdown_blocks.h`, `markdown_inline.h` and
+`markdown_render.h`. Marked uses that grammar with its own pinned defaults,
+token objects, constructors, cache and extension/hook lifecycle. The public
+format entry converts the grammar's working records to neutral document nodes.
+The existing `markdown` UI/editor entry projects shared inline nodes into spans
+and syntax ranges and shares block-marker recognition. Its line/cursor API
+continues to be a line projection, not a full document renderer.
+
+Reuse research: the existing Marked 18.4.1 C port (MIT, attribution retained in
+`MARKED-LICENSE.txt`) already supplies portable block and inline parsing,
+reference resolution and callback seams. Reuse it rather than adding a second
+parser or a host backend. Reviewed CommonMark 0.31.2
+(<https://spec.commonmark.org/0.31.2/>) and GFM 0.29-gfm
+(<https://github.github.com/gfm/>) as normative references. MD4C
+(<https://github.com/mity/md4c>, MIT) offers a compact C callback parser, but
+replacing the existing grammar would require reimplementing Marked's pinned
+lexing and extension behavior. No MD4C code was imported. Shared grammar does
+not establish CommonMark/GFM parity: the independent standards runner reports
+those mismatches separately from Marked compatibility.
+
+Focused validation from the SDK root:
+`python3 tests/coverage/marked/format_run.py`; independent library composition:
+`python3 tests/coverage/marked/format_compose.py`; pinned adapter validation:
+`npm run coverage:marked`. Run heavy checks serially under the task's benchmark
+lock. The focused runner checks source ranges with native ASan/UBSan, then
+builds current-tree portable modules and exercises document editing/rendering,
+forward references, lists/tables, non-ASCII text and editor caret/cursor state
+in the interpreter and native compiler. It also exercises the public C99
+document API. The composition runner independently builds format and editor
+libraries, imports both binary images and checks their shared dependency.
