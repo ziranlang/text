@@ -45,6 +45,7 @@
       "markdown_document.h",
       "markdown_parser.h",
       "markdown_values.h",
+      "markdown_entities.h",
       "markdown_policy.h",
       "markdown_blocks.h",
       "markdown_inline.h",
@@ -60,5 +61,8 @@
       "UNICODE-LICENSE.txt"
     ]
   },
-  "assets": ["LICENSE"]
+  "assets": [
+    "LICENSE",
+    "PYTHON-LICENSE.txt"
+  ]
 }

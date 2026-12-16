@@ -180,9 +180,22 @@ parser or a host backend. Reviewed CommonMark 0.31.2
 (<https://github.github.com/gfm/>) as normative references. MD4C
 (<https://github.com/mity/md4c>, MIT) offers a compact C callback parser, but
 replacing the existing grammar would require reimplementing Marked's pinned
-lexing and extension behavior. No MD4C code was imported. Shared grammar does
-not establish CommonMark/GFM parity: the independent standards runner reports
-those mismatches separately from Marked compatibility.
+lexing and extension behavior. No MD4C code was imported. The format policy
+additionally implements exact specification serialization, complete HTML5 named
+entities (CPython 3.13.0 data, `PYTHON-LICENSE.txt`) and explicit dialect
+differences. `tools/markdown-entities.py` verifies the pinned source digest
+before regenerating the entity table.
+
+The independent standards runner exercises all 652 CommonMark 0.31.2 and all
+677 published GFM 0.29-gfm examples against their original HTML. GFM examples
+carry explicit upstream extension flags: base examples and extension examples
+have different expectations for bare URLs and filtered HTML tags. The public
+`gfm: true` option enables extensions by default; optional `autolinks` and
+`tagfilter` flags select those policies explicitly. Mixed default GFM documents
+have a separate cmark-gfm reference regression. See the SDK's
+`tests/coverage/standards/MARKDOWN.md` for pinned fixtures, protocol and measured
+execution paths. Passing examples does not prove every prose rule or arbitrary
+input. Marked compatibility has a separate API oracle.
 
 Focused validation from the SDK root:
 `python3 tests/coverage/marked/format_run.py`; independent library composition:

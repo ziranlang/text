@@ -5,9 +5,16 @@
 #include "markdown_parser.h"
 
 static Value formatOptions(Value input) {
-  return record("gfm", boolean(flag(input, "gfm")), "breaks",
-                boolean(flag(input, "breaks")), "pedantic",
-                boolean(flag(input, "pedantic")));
+  Value options = record("standard", boolean(true), "gfm", boolean(flag(input, "gfm")),
+                         "breaks", boolean(flag(input, "breaks")), "pedantic",
+                         boolean(flag(input, "pedantic")));
+  set(options, "autolinks",
+      equal(field(input, "autolinks"), missing()) ? boolean(flag(input, "gfm"))
+                                                  : field(input, "autolinks"));
+  set(options, "tagfilter",
+      equal(field(input, "tagfilter"), missing()) ? boolean(flag(input, "gfm"))
+                                                  : field(input, "tagfilter"));
+  return options;
 }
 
 static Value formatLexer(Value options) {
@@ -83,7 +90,7 @@ static Value formatToken(Value node) {
       push(rows, formatTokens(field(at(nodes, i), "children")));
     }
     set(t, "rows", rows);
-  } else if (length(nodes)) {
+  } else if (length(nodes) || is(kind, "list_item")) {
     set(t, "tokens", formatTokens(nodes));
   }
   return t;
@@ -127,8 +134,9 @@ typedef struct {
 } ZxMarkdownDocument;
 
 static Value zx_markdown_options(ZxMarkdownDialect dialect) {
-  return record("gfm", boolean(dialect.gfm), "breaks", boolean(dialect.breaks),
-                "pedantic", boolean(dialect.pedantic));
+  return formatOptions(record("gfm", boolean(dialect.gfm), "breaks",
+                              boolean(dialect.breaks), "pedantic",
+                              boolean(dialect.pedantic)));
 }
 
 static ZxMarkdownDocument zx_markdown_parse(Value source, ZxMarkdownDialect dialect) {

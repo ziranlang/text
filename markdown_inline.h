@@ -8,13 +8,13 @@ static int closingTicks(Value s, int start) {
 }
 
 static int tagEnd(Value s);
-static Value autoLink(Value s, bool angle);
+static Value autoLink(Value s, bool angle, bool standard);
 
 static int angleEnd(Value s, int i) {
   Value rest = tail(s, i);
   int end = tagEnd(rest);
   if (!end) {
-    Value link = autoLink(rest, true);
+    Value link = autoLink(rest, true, false);
     if (truth(link)) {
       end = length(field(link, "raw"));
     }
@@ -230,7 +230,7 @@ static int emailEnd(Value s, bool angle) {
   return angle || parts >= 2 ? i : 0;
 }
 
-static Value autoLink(Value s, bool angle) {
+static Value autoLink(Value s, bool angle, bool standard) {
   Value body = angle ? tail(s, 1) : s;
   int end = 0;
   bool email = false, www = false;
@@ -257,6 +257,27 @@ static Value autoLink(Value s, bool angle) {
     }
   } else {
     Value prefix = lower(slice(body, 0, 8));
+    bool mail = standard && starts(prefix, 0, "mailto:"),
+         xmpp = standard && starts(prefix, 0, "xmpp:");
+    if (mail || xmpp) {
+      int offset = mail ? 7 : 5;
+      end = emailEnd(tail(body, offset), false);
+      if (!end || ch(body, offset + end) == '_') {
+        return missing();
+      }
+      end += offset;
+      if (xmpp && ch(body, end) == '/') {
+        end++;
+        while (word(ch(body, end)) || oneof(ch(body, end), "@.-")) {
+          end++;
+        }
+      }
+      Value text = slice(body, 0, end), t = textToken("link", text, text);
+      set(t, "href", text);
+      set(t, "autolink", boolean(true));
+      set(t, "tokens", zxv_list(textToken("text", text, text)));
+      return t;
+    }
     www = starts(prefix, 0, "www.");
     if (www || starts(prefix, 0, "http://") || starts(prefix, 0, "https://") ||
         starts(prefix, 0, "ftp://")) {
@@ -269,16 +290,43 @@ static Value autoLink(Value s, bool angle) {
         if (ch(body, end) == '(') {
           depth++;
         }
-        if (ch(body, end) == ')' && !depth--) {
+        if (!standard && ch(body, end) == ')' && !depth--) {
           break;
         }
         end++;
+      }
+      if (standard) {
+        int opens = 0, closes = 0;
+        for (int j = 0; j < end; j++) {
+          if (ch(body, j) == '(') {
+            opens++;
+          }
+          if (ch(body, j) == ')') {
+            closes++;
+          }
+        }
+        while (end && ch(body, end - 1) == ')' && closes > opens) {
+          end--;
+          closes--;
+        }
+        if (ch(body, end - 1) == ';') {
+          int j = end - 2;
+          while (letter(ch(body, j))) {
+            j--;
+          }
+          if (ch(body, j) == '&' && j < end - 2) {
+            end = j;
+          }
+        }
       }
       while (end && oneof(ch(body, end - 1), "?!.,:;*_~'\">")) {
         end--;
       }
     } else {
       end = emailEnd(body, false);
+      if (standard && ch(body, end) == '_') {
+        end = 0;
+      }
       email = true;
     }
     if (!end) {
@@ -397,6 +445,14 @@ static int tagEnd(Value s) {
 
 static Value tagToken(Value lexer, Value s) {
   int end = tagEnd(s);
+  Value options = field(lexer, "options");
+  if (end && flag(options, "standard") && gfm(options) && starts(s, 0, "<!--")) {
+    Value content = slice(s, 4, end - 3);
+    if (ch(s, 4) == '>' || starts(s, 4, "->") || find(content, 0, "--") >= 0 ||
+        ch(content, length(content) - 1) == '-') {
+      end = 0;
+    }
+  }
   if (!end) {
     return missing();
   }
@@ -552,6 +608,14 @@ static bool urlStart(Value s, int i) {
   return ch(s, j) == '@';
 }
 
+static bool specUrlStart(Value s, int i, int previous) {
+  if (!white(previous) && !oneof(previous, "*_~(")) {
+    return false;
+  }
+  Value prefix = lower(slice(s, i, i + 7));
+  return starts(prefix, 0, "mailto:") || starts(prefix, 0, "xmpp:") || urlStart(s, i);
+}
+
 static int breakEnd(Value s, int i, bool breaks) {
   int e = ch(s, i) == '\\' ? i + 1 : repeat(s, i, ' ');
   if (ch(s, e) != '\n' || (!breaks && e - i < 2 && ch(s, i) != '\\')) {
@@ -572,13 +636,38 @@ static Value inlineText(Value lexer, Value s) {
     int c = ch(s, end);
     if (oneof(c, "\\<![*_`") || (extended && c == '~') ||
         ((c == ' ' || c == '\n') && breakEnd(s, end, breaks)) ||
-        (extended && !flag(state, "inLink") && urlStart(s, end))) {
+        (extended && !flag(state, "inLink") &&
+         (flag(options, "standard")
+              ? flag(options, "autolinks") && specUrlStart(s, end, ch(s, end - 1))
+              : urlStart(s, end)))) {
       break;
     }
   }
   Value raw = slice(s, 0, end);
   bool escaped = flag(state, "inRawBlock");
-  Value t = textToken("text", raw, escaped ? raw : numericReferences(raw));
+  Value text = raw;
+  if (!escaped && flag(options, "standard")) {
+    Value parts = array();
+    int start = 0;
+    for (int i = 0; i < length(raw); i++) {
+      if (ch(raw, i) != '\n') {
+        continue;
+      }
+      int end = i;
+      while (end > start && blank(ch(raw, end - 1))) {
+        end--;
+      }
+      push(parts, slice(raw, start, end));
+      push(parts, str("\n"));
+      start = skip(raw, i + 1);
+      i = start - 1;
+    }
+    push(parts, tail(raw, start));
+    text = specReferences(join(parts));
+  } else if (!escaped) {
+    text = numericReferences(raw);
+  }
+  Value t = textToken("text", raw, text);
   set(t, "escaped", boolean(escaped));
   return t;
 }
@@ -640,12 +729,14 @@ static Value inlineRule(Value lexer, int rule, Value s, Value mask, int previous
     break;
   case 8:
     if (c == '<') {
-      return autoLink(s, true);
+      return autoLink(s, true, flag(options, "standard"));
     }
     break;
   case 9:
-    if (gfm(options) && !flag(field(lexer, "state"), "inLink") && urlStart(s, 0)) {
-      return autoLink(s, false);
+    if (gfm(options) && (!flag(options, "standard") || flag(options, "autolinks")) &&
+        !flag(field(lexer, "state"), "inLink") &&
+        (flag(options, "standard") ? specUrlStart(s, 0, previous) : urlStart(s, 0))) {
+      return autoLink(s, false, flag(options, "standard"));
     }
     break;
   case 10:

@@ -470,7 +470,8 @@ static Value tableBlock(Value lexer, Value s, int first) {
 static Value paragraph(Value lexer, Value s, int first, bool heading, bool top) {
   int end = first;
   bool pedantic = flag(field(lexer, "options"), "pedantic");
-  Value lines = zxv_list(slice(s, 0, first));
+  bool standard = flag(field(lexer, "options"), "standard");
+  Value lines = zxv_list(slice(s, standard ? skip(s, 0) : 0, first));
   while (end + 1 < length(s)) {
     int start = end + 1, a = skip(s, start), e = endline(s, start), c = ch(s, a);
     if (heading && a - start <= 3 && oneof(c, "=-") && skip(s, repeat(s, a, c)) == e) {
@@ -483,7 +484,8 @@ static Value paragraph(Value lexer, Value s, int first, bool heading, bool top) 
     }
     bool indent = !top || flag(field(lexer, "state"), "inBlockquote");
     bool setext = c == '=' && skip(s, repeat(s, a, c)) == e;
-    push(lines, indent && !setext && indentColumns(s, start, a, 0) >= 4
+    push(lines, standard ? slice(s, a, e)
+                : indent && !setext && indentColumns(s, start, a, 0) >= 4
                     ? afterIndent(s, start, e, 0, 4)
                     : slice(s, start, e));
     end = e;
@@ -492,8 +494,11 @@ static Value paragraph(Value lexer, Value s, int first, bool heading, bool top) 
     return missing();
   }
   Value raw = slice(s, 0, end);
-  return queued(lexer, textToken(top ? "paragraph" : "text", raw,
-                                 zxv_method1(lines, "join", str("\n"))));
+  return queued(
+      lexer,
+      textToken(top ? "paragraph" : "text", raw,
+                standard ? zxv_method0(zxv_method1(lines, "join", str("\n")), "trimEnd")
+                         : zxv_method1(lines, "join", str("\n"))));
 }
 
 // A definition label can contain escaped brackets and soft line breaks,

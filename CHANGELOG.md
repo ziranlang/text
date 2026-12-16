@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Extend the shared Markdown C99 parser and renderer to pass all 652 official
+  CommonMark 0.31.2 and 677 published GFM 0.29-gfm examples with exact HTML.
+  Keep explicit dialect and extension policies, full HTML5 named entities,
+  and Marked's independent defaults over the same parser and document core.
+
 - Extract the complete Markdown block/inline grammar and HTML traversal into
   a shared portable core. Add neutral document and inline trees through
   `markdown_format` and the C99 `markdown_document.h` API. Reuse the core from

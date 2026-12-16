@@ -281,6 +281,70 @@ static Value numericReferences(Value s) {
   return join(parts);
 }
 
+/* Spec references decode before HTML escaping, including multi-scalar names. */
+#include "markdown_entities.h"
+
+static Value specReferences(Value s) {
+  Value parts = array();
+  int a = 0;
+  for (int i = 0; i < length(s); i++) {
+    if (ch(s, i) != '&') {
+      continue;
+    }
+    int code, end = referenceEnd(s, i, &code);
+    if (!end) {
+      continue;
+    }
+    Value decoded = missing();
+    if (code >= 0) {
+      if (code <= 65535) {
+        decoded = zxv_char(code);
+      } else {
+        code -= 65536;
+        decoded =
+            concat(zxv_char(0xd800 + code / 1024), zxv_char(0xdc00 + code % 1024));
+      }
+    } else {
+      int low = 0, high = sizeof(mdEntityNames) / sizeof(mdEntityNames[0]);
+      while (low < high) {
+        int mid = (low + high) / 2, j = 0;
+        const char *name = mdEntityNames[mid];
+        while (i + 1 + j < end - 1 && name[j] && ch(s, i + 1 + j) == name[j]) {
+          j++;
+        }
+        int cmp =
+            i + 1 + j == end - 1 ? (name[j] ? -1 : 0) : ch(s, i + 1 + j) - name[j];
+        if (!cmp) {
+          decoded = str(mdEntityValues[mid]);
+          break;
+        }
+        if (cmp < 0) {
+          high = mid;
+        } else {
+          low = mid + 1;
+        }
+      }
+    }
+    if (equal(decoded, missing())) {
+      continue;
+    }
+    push(parts, slice(s, a, i));
+    push(parts, decoded);
+    i = end - 1;
+    a = end;
+  }
+  if (!a) {
+    return s;
+  }
+  push(parts, tail(s, a));
+  return join(parts);
+}
+
+static Value specEscape(Value s) {
+  return replace(replace(replace(replace(s, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"),
+                 "\"", "&quot;");
+}
+
 static Value escapeHtml(Value s, bool literal) {
   Value parts = array();
   int start = 0;
