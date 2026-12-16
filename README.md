@@ -192,5 +192,6 @@ lock. The focused runner checks source ranges with native ASan/UBSan, then
 builds current-tree portable modules and exercises document editing/rendering,
 forward references, lists/tables, non-ASCII text and editor caret/cursor state
 in the interpreter and native compiler. It also exercises the public C99
-document API. The composition runner independently builds format and editor
+document API using only the headers listed in the package manifest. The
+composition runner independently builds format and editor
 libraries, imports both binary images and checks their shared dependency.

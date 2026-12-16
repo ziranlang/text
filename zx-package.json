@@ -40,6 +40,7 @@
   "hosts": {
     "include": [
       "ziran_text.h",
+      "value.h",
       "markdown_format.h",
       "markdown_document.h",
       "markdown_parser.h",
