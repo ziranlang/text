@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Share Unicode 15.1 full UTF-16 casing through `case.h` and the portable
+  `casing` entry, including contextual sigma, expanding mappings, Turkic and
+  Lithuanian modes. Preserve isolated surrogates and supplementary characters.
+
 - Expose inert HTML fragment trees through `html_format`, sharing the native
   renderer's C99 tree builder, tokenizer and character references. Decode Lua
   UTF-8 input once and preserve parsed links, images, attributes and Unicode.

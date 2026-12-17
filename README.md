@@ -1,7 +1,7 @@
 # Text
 
 Portable text operations compile into ZX. Public entries include `ascii`,
-`concat`, `fit`, `format`, `html_format`, `markdown`, `markdown_format`, `marked`
+`casing`, `concat`, `fit`, `format`, `html_format`, `markdown`, `markdown_format`, `marked`
 and `utf8`. See [HTML fragments](HTML-README.md) for the shared inert HTML tree
 API used by document viewers and the native renderer.
 
@@ -210,3 +210,18 @@ in the interpreter and native compiler. It also exercises the public C99
 document API using only the headers listed in the package manifest. The
 composition runner independently builds format and editor
 libraries, imports both binary images and checks their shared dependency.
+
+`case.h` is a standalone C99 Unicode 15.1 UTF-16 casing core. Call
+`zx_text_case_utf16(input, length, output, upper, mode)` with separate input
+and output buffers and at least `3 * length` output units. It returns the
+written unit count. Modes are default (0), Turkic (1), Lithuanian (2).
+`casing.lowercase(text, mode)` and `casing.uppercase(text, mode)` expose the
+same implementation to all frontends. The caller owns locale selection;
+expansions, contextual final sigma, supplementary characters and lone
+surrogates are preserved. Mapping data retain the Unicode license notices.
+
+Reuse decision: the existing text core has Unicode 15.1 categories and UTF-8
+encoding but lacked full casing. These mappings and algorithms come from
+the SDK's existing Unicode 15.1 implementation (Unicode License V3 data,
+BSD-3-Clause code); no host ICU dependency is needed for these operations.
+The runtime string adapter and UI uppercase transform share this core.

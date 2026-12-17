@@ -39,6 +39,10 @@
     "html_format": {
       "source": "html_format.c",
       "kind": "library"
+    },
+    "casing": {
+      "source": "casing.c",
+      "kind": "library"
     }
   },
   "hosts": {
@@ -72,7 +76,10 @@
       "html/reflection.c",
       "html/reflected_strings.h",
       "html/foreign.h",
-      "html/named-references.inc"
+      "html/named-references.inc",
+      "case.h",
+      "unicode_lower.h",
+      "unicode_upper.h"
     ]
   },
   "assets": [
