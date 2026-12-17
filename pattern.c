@@ -34,7 +34,6 @@ static void copy_bytes(char *out, zx_value bytes, size_t length) {
 }
 
 static zx_value match_at(zx_value subject, zx_value pattern, zx_value start) {
-  /* Snapshot observable array reads before allocating C storage. */
   subject = checked_bytes(subject);
   pattern = checked_bytes(pattern);
   size_t length = (size_t)zxv_length(subject), count = (size_t)zxv_length(pattern);

@@ -5,11 +5,6 @@
 #include <stddef.h>
 #include <string.h>
 
-/* Byte-span pattern matching with the Lua 5.1 pattern grammar. No allocation,
-   VM values, exceptions or callbacks. Captures borrow the input span. The caller
-   owns searching, anchors, result conversion and replacement/iteration policy.
-   Character classes use the caller's C locale, as in the original engine.
-   See PATTERN-README.md and LUA-LICENSE.txt for reuse and attribution. */
 typedef enum {
   ZXP_OK,
   ZXP_BAD_CAPTURE,
@@ -376,9 +371,6 @@ static inline const char *zxp_match(ZxTextPattern *m, const char *s, const char 
   return result;
 }
 
-/* Match once at s. All pointers must refer to their indicated spans; no
-   trailing NUL is needed. A NULL result with error == ZXP_OK means no match.
-   State can be reused for each search position and independent callers. */
 static inline const char *zx_text_pattern_at(ZxTextPattern *m, const char *s,
                                              const char *p) {
   m->error = ZXP_OK;
