@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Share the byte-span pattern matcher through `pattern.h` and `pattern.matchAt`.
+  Captures and errors use explicit offsets and status values; Lua retains its
+  indexing, capture values and replacement callback policy.
+
 - Share Unicode 15.1 full UTF-16 casing through `case.h` and the portable
   `casing` entry, including contextual sigma, expanding mappings, Turkic and
   Lithuanian modes. Preserve isolated surrogates and supplementary characters.

@@ -43,6 +43,10 @@
     "casing": {
       "source": "casing.c",
       "kind": "library"
+    },
+    "pattern": {
+      "source": "pattern.c",
+      "kind": "library"
     }
   },
   "hosts": {
@@ -79,12 +83,15 @@
       "html/named-references.inc",
       "case.h",
       "unicode_lower.h",
-      "unicode_upper.h"
+      "unicode_upper.h",
+      "pattern.h"
     ]
   },
   "assets": [
     "LICENSE",
     "PYTHON-LICENSE.txt",
-    "HTML-README.md"
+    "HTML-README.md",
+    "PATTERN-README.md",
+    "LUA-LICENSE.txt"
   ]
 }
