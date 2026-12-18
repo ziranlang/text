@@ -85,7 +85,5 @@ static zx_value match_entry(zx_value context, zx_value args) {
 
 static void zx_module_init(void) {
   zxv_export(
-      "matchAt", zxv_bind(match_entry, zxv_undefined()),
-      "(subject: number[], pattern: number[], start?: number) => { matched: boolean; "
-      "end: number; error: number; captures: { start: number; length: number }[] }");
+      "matchAt", zxv_bind(match_entry, zxv_undefined()));
 }

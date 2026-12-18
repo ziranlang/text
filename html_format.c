@@ -67,7 +67,5 @@ static Value fragment_call(Value context, Value args) {
 }
 
 static void zx_module_init(void) {
-  zxv_types("./html_format.types.d.ts");
-  zxv_export("parseFragment", zxv_bind(fragment_call, zx_undefined()),
-             "(source: string) => HtmlFragment");
+  zxv_export("parseFragment", zxv_bind(fragment_call, zx_undefined()));
 }

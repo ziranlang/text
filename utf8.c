@@ -31,14 +31,9 @@ static zx_value display_width(zx_value text, zx_value ambiguous) {
 }
 
 static void zx_module_init(void) {
-  zxv_export("byteLength", zxv_import("./text.c", "zx_text_byte_length"),
-             "(text: string) => number");
-  zxv_export("encodeUtf8", zxv_import("./text.c", "zx_text_encode_utf8"),
-             "(text: string) => number[]");
-  zxv_export("decodeUtf8", zxv_import("./text.c", "zx_text_decode_utf8"),
-             "(bytes: number[]) => string | undefined");
-  zxv_export("cellWidth", zxv_callback(cell_width),
-             "(codepoint: number, ambiguousWide?: boolean) => number");
-  zxv_export("displayWidth", zxv_callback(display_width),
-             "(text: string, ambiguousWide?: boolean) => number");
+  zxv_export("byteLength", zxv_import("./text.c", "zx_text_byte_length"));
+  zxv_export("encodeUtf8", zxv_import("./text.c", "zx_text_encode_utf8"));
+  zxv_export("decodeUtf8", zxv_import("./text.c", "zx_text_decode_utf8"));
+  zxv_export("cellWidth", zxv_callback(cell_width));
+  zxv_export("displayWidth", zxv_callback(display_width));
 }

@@ -17,45 +17,25 @@ static Value zx_marked_member(Value function, Value key) {
 }
 
 static void zx_module_init(void) {
-  zxv_types("./marked.types.d.ts");
   Value api = zx_marked_api();
-  zxv_export("Marked", field(api, "Marked"),
-             "{ new (...options: MarkedExtension[]): Marked }");
-  zxv_export("marked", field(api, "marked"), "MarkedFunction");
-  zxv_export("parse", field(api, "parse"), "MarkedFunction");
-  zxv_export("parseInline", field(api, "parseInline"),
-             "(src: string, options?: MarkedOptions) => any");
-  zxv_export("lexer", field(api, "lexer"),
-             "(src: string, options?: MarkedOptions) => TokensList");
-  zxv_export("parser", field(api, "parser"),
-             "(tokens: Token[], options?: MarkedOptions) => string");
-  zxv_export("defaults", field(api, "defaults"), "MarkedOptions");
-  zxv_export("getDefaults", field(api, "getDefaults"), "() => MarkedOptions");
-  zxv_export("use", field(api, "use"),
-             "(...packs: MarkedExtension[]) => MarkedFunction");
-  zxv_export("setOptions", field(api, "setOptions"),
-             "(options: MarkedOptions) => MarkedFunction");
-  zxv_export("options", field(api, "options"),
-             "(options: MarkedOptions) => MarkedFunction");
-  zxv_export("walkTokens", field(api, "walkTokens"),
-             "(tokens: Token[], callback: (token: Token) => any) => any[]");
-  zxv_export("Lexer", field(api, "Lexer"),
-             "{ new (options?: MarkedOptions): any; lex: (src: string, options?: "
-             "MarkedOptions) => TokensList; lexInline: (src: string, options?: "
-             "MarkedOptions) => Token[]; rules: any }");
-  zxv_export("Parser", field(api, "Parser"),
-             "{ new (options?: MarkedOptions): any; parse: (tokens: Token[], options?: "
-             "MarkedOptions) => string; parseInline: (tokens: Token[], options?: "
-             "MarkedOptions) => string }");
-  zxv_export("Tokenizer", field(api, "Tokenizer"),
-             "{ new (options?: MarkedOptions): any }");
-  zxv_export("Renderer", field(api, "Renderer"),
-             "{ new (options?: MarkedOptions): any }");
-  zxv_export("TextRenderer", field(api, "TextRenderer"), "{ new (): any }");
-  zxv_export("Hooks", field(api, "Hooks"),
-             "{ new (options?: MarkedOptions): any; passThroughHooks: Set<string>; "
-             "passThroughHooksRespectAsync: Set<string> }");
-  zxv_export("createDocument", zxv_bind(createDocument, api), "() => MarkedDocument");
-  zxv_export("member", zxv_callback(zx_marked_member),
-             "(fn: unknown, name: string) => any");
+  zxv_export("Marked", field(api, "Marked"));
+  zxv_export("marked", field(api, "marked"));
+  zxv_export("parse", field(api, "parse"));
+  zxv_export("parseInline", field(api, "parseInline"));
+  zxv_export("lexer", field(api, "lexer"));
+  zxv_export("parser", field(api, "parser"));
+  zxv_export("defaults", field(api, "defaults"));
+  zxv_export("getDefaults", field(api, "getDefaults"));
+  zxv_export("use", field(api, "use"));
+  zxv_export("setOptions", field(api, "setOptions"));
+  zxv_export("options", field(api, "options"));
+  zxv_export("walkTokens", field(api, "walkTokens"));
+  zxv_export("Lexer", field(api, "Lexer"));
+  zxv_export("Parser", field(api, "Parser"));
+  zxv_export("Tokenizer", field(api, "Tokenizer"));
+  zxv_export("Renderer", field(api, "Renderer"));
+  zxv_export("TextRenderer", field(api, "TextRenderer"));
+  zxv_export("Hooks", field(api, "Hooks"));
+  zxv_export("createDocument", zxv_bind(createDocument, api));
+  zxv_export("member", zxv_callback(zx_marked_member));
 }

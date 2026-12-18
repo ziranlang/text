@@ -16,11 +16,7 @@ static Value htmlCall(Value context, Value args) {
 }
 
 static void zx_module_init(void) {
-  zxv_types("./markdown_format.types.d.ts");
-  zxv_export("parseDocument", zxv_bind(documentCall, missing()),
-             "(source: string, options?: MarkdownOptions) => MarkdownDocument");
-  zxv_export("parseInline", zxv_bind(inlineCall, missing()),
-             "(source: string, options?: MarkdownOptions) => MarkdownNode[]");
-  zxv_export("renderHtml", zxv_bind(htmlCall, missing()),
-             "(document: MarkdownDocument, options?: MarkdownOptions) => string");
+  zxv_export("parseDocument", zxv_bind(documentCall, missing()));
+  zxv_export("parseInline", zxv_bind(inlineCall, missing()));
+  zxv_export("renderHtml", zxv_bind(htmlCall, missing()));
 }
