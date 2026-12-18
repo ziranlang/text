@@ -50,7 +50,9 @@ export interface Marked {
   Token?: any;
 }
 
-export declare function member(arg0: any, arg1: string): any;
+export type Links = { [key: string]: { href: string; title?: string } };
+
+export declare function member(arg0: unknown, arg1: string): any;
 
 export declare function createDocument(): MarkedDocument;
 
