@@ -45,9 +45,9 @@ export interface Marked {
   setOptions: (arg0: MarkedOptions) => Marked;
   options: (arg0: MarkedOptions) => Marked;
   lexer: (arg0: string, arg1?: MarkedOptions) => TokensList;
-  marked: (arg0: Token[], arg1?: MarkedOptions) => string;
+  parser: (arg0: Token[], arg1?: MarkedOptions) => string;
   walkTokens: (arg0: Token[], arg1: (arg0: Token) => any) => any[];
-  Token?: any;
+  [key: string]: any;
 }
 
 export type Links = { [key: string]: { href: string; title?: string } };
