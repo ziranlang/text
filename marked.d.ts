@@ -1,23 +1,97 @@
 // Generated from the ZX01 image descriptor table.
-export declare function member(...args: any[]): any;
+export interface MarkedDocument {
+  parse: (arg0: string, arg1?: MarkedOptions) => any;
+  parseInline: (arg0: string, arg1?: MarkedOptions) => any;
+  stats: () => { blocks: number; reused: number };
+}
 
-export declare function createDocument(...args: any[]): any;
+export interface MarkedOptions {
+  async?: boolean;
+  breaks?: boolean;
+  gfm?: boolean;
+  pedantic?: boolean;
+  silent?: boolean;
+  renderer?: any;
+  tokenizer?: any;
+  hooks?: any;
+  extensions?: any[];
+  walkTokens?: (arg0: Token) => any;
+}
 
-export const Hooks: any;
-export const TextRenderer: any;
-export const Renderer: any;
-export const Tokenizer: any;
-export const Parser: any;
-export const Lexer: any;
-export const walkTokens: any;
-export const options: any;
-export const setOptions: any;
-export const use: any;
-export const getDefaults: any;
-export const defaults: any;
-export const parser: any;
-export const lexer: any;
-export const parseInline: any;
-export const parse: any;
-export const marked: any;
-export const Marked: any;
+export interface Token {
+  type: string;
+  raw: string;
+  text?: string;
+  [key: string]: any;
+  tokens?: TokenData[];
+}
+
+export interface TokenData {
+  type: string;
+  raw: string;
+  text?: string;
+  [key: string]: any;
+}
+
+export type TokensList = Token[];
+export type MarkedFunction = (arg0: string, arg1?: MarkedOptions) => any;
+export type MarkedExtension = MarkedOptions;
+
+export interface Marked {
+  defaults: MarkedOptions;
+  parse: (arg0: string, arg1?: MarkedOptions) => any;
+  parseInline: (arg0: string, arg1?: MarkedOptions) => any;
+  use: (arg0: MarkedExtension[]) => Marked;
+  setOptions: (arg0: MarkedOptions) => Marked;
+  options: (arg0: MarkedOptions) => Marked;
+  lexer: (arg0: string, arg1?: MarkedOptions) => TokensList;
+  marked: (arg0: Token[], arg1?: MarkedOptions) => string;
+  walkTokens: (arg0: Token[], arg1: (arg0: Token) => any) => any[];
+  Token?: any;
+}
+
+export declare function member(arg0: any, arg1: string): any;
+
+export declare function createDocument(): MarkedDocument;
+
+export const Hooks: {
+  new (arg0?: MarkedOptions): any;
+  passThroughHooks: any;
+  passThroughHooksRespectAsync: any;
+};
+export const TextRenderer: { new (): any };
+export const Renderer: { new (arg0?: MarkedOptions): any };
+export const Tokenizer: { new (arg0?: MarkedOptions): any };
+export const Parser: {
+  new (arg0?: MarkedOptions): any;
+  parse: (arg0: Token[], arg1?: MarkedOptions) => string;
+  parseInline: (arg0: Token[], arg1?: MarkedOptions) => string;
+};
+export const Lexer: {
+  new (arg0?: MarkedOptions): any;
+  lex: (arg0: string, arg1?: MarkedOptions) => TokensList;
+  lexInline: (arg0: string, arg1?: MarkedOptions) => Token[];
+  rules: any;
+};
+
+export declare function walkTokens(arg0: Token[], arg1: (arg0: Token) => any): any[];
+
+export declare function options(arg0: MarkedOptions): MarkedFunction;
+
+export declare function setOptions(arg0: MarkedOptions): MarkedFunction;
+
+export declare function use(arg0: MarkedExtension[]): MarkedFunction;
+
+export declare function getDefaults(): MarkedOptions;
+
+export const defaults: MarkedOptions;
+
+export declare function parser(arg0: Token[], arg1?: MarkedOptions): string;
+
+export declare function lexer(arg0: string, arg1?: MarkedOptions): TokensList;
+
+export declare function parseInline(arg0: string, arg1?: MarkedOptions): any;
+
+export const parse: MarkedFunction;
+export const marked: MarkedFunction;
+export const Marked: { new (arg0: MarkedExtension[]): Marked };
