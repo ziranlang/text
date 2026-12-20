@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Restore the Markdown cursor, line and span declarations from typed C99
+  records, including optional editor fields and the exact inline style names.
+
 - Share the byte-span pattern matcher through `pattern.h` and `pattern.matchAt`.
   Captures and errors use explicit offsets and status values; Lua retains its
   indexing, capture values and replacement callback policy.

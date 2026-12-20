@@ -56,20 +56,20 @@ export declare function member(arg0: unknown, arg1: string): any;
 
 export declare function createDocument(): MarkedDocument;
 
-export const Hooks: {
+export declare const Hooks: {
   new (arg0?: MarkedOptions): any;
   passThroughHooks: any;
   passThroughHooksRespectAsync: any;
 };
-export const TextRenderer: { new (): any };
-export const Renderer: { new (arg0?: MarkedOptions): any };
-export const Tokenizer: { new (arg0?: MarkedOptions): any };
-export const Parser: {
+export declare const TextRenderer: { new (): any };
+export declare const Renderer: { new (arg0?: MarkedOptions): any };
+export declare const Tokenizer: { new (arg0?: MarkedOptions): any };
+export declare const Parser: {
   new (arg0?: MarkedOptions): any;
   parse: (arg0: Token[], arg1?: MarkedOptions) => string;
   parseInline: (arg0: Token[], arg1?: MarkedOptions) => string;
 };
-export const Lexer: {
+export declare const Lexer: {
   new (arg0?: MarkedOptions): any;
   lex: (arg0: string, arg1?: MarkedOptions) => TokensList;
   lexInline: (arg0: string, arg1?: MarkedOptions) => Token[];
@@ -86,7 +86,7 @@ export declare function use(arg0: MarkedExtension[]): MarkedFunction;
 
 export declare function getDefaults(): MarkedOptions;
 
-export const defaults: MarkedOptions;
+export declare const defaults: MarkedOptions;
 
 export declare function parser(arg0: Token[], arg1?: MarkedOptions): string;
 
@@ -94,6 +94,6 @@ export declare function lexer(arg0: string, arg1?: MarkedOptions): TokensList;
 
 export declare function parseInline(arg0: string, arg1?: MarkedOptions): any;
 
-export const parse: MarkedFunction;
-export const marked: MarkedFunction;
-export const Marked: { new (arg0: MarkedExtension[]): Marked };
+export declare const parse: MarkedFunction;
+export declare const marked: MarkedFunction;
+export declare const Marked: { new (arg0: MarkedExtension[]): Marked };
