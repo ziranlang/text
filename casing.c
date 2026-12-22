@@ -53,6 +53,9 @@ static zx_value casing(zx_value context, zx_value args) {
 }
 
 static void zx_module_init(void) {
+  zxv_type_source(
+      "export declare const lowercase: (text: string, mode?: number) => string;\n"
+      "export declare const uppercase: (text: string, mode?: number) => string;\n");
   zxv_export("lowercase", zxv_bind(casing, zxv_boolean(0)));
   zxv_export("uppercase", zxv_bind(casing, zxv_boolean(1)));
 }

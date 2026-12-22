@@ -16,6 +16,20 @@ static Value htmlCall(Value context, Value args) {
 }
 
 static void zx_module_init(void) {
+  zxv_type_source(
+      "export interface MarkdownOptions { gfm?: boolean; autolinks?: boolean; "
+      "tagfilter?: boolean; breaks?: boolean; pedantic?: boolean; }\n"
+      "export interface MarkdownNode { kind: string; source?: string; text?: "
+      "string; attributes?: Record<string, any>; children: MarkdownNode[]; }\n"
+      "export interface MarkdownDocument { children: MarkdownNode[]; "
+      "references: Record<string, { href: string; title?: string; }>; options: "
+      "MarkdownOptions; }\n"
+      "export declare const parseDocument: (source: string, options?: "
+      "MarkdownOptions) => MarkdownDocument;\n"
+      "export declare const parseInline: (source: string, options?: "
+      "MarkdownOptions) => MarkdownNode[];\n"
+      "export declare const renderHtml: (document: MarkdownDocument, options?: "
+      "MarkdownOptions) => string;\n");
   zxv_export("parseDocument", zxv_bind(documentCall, missing()));
   zxv_export("parseInline", zxv_bind(inlineCall, missing()));
   zxv_export("renderHtml", zxv_bind(htmlCall, missing()));

@@ -33,8 +33,11 @@ export interface TokenData {
   [key: string]: any;
 }
 
-export type TokensList = Token[];
-export type MarkedFunction = (arg0: string, arg1?: MarkedOptions) => any;
+export type TokensList = Token[] & { links: Links };
+export type Links = Record<string, { href: string; title?: string }>;
+export type MarkedFunction = ((arg0: string, arg1?: MarkedOptions) => any) & {
+  [key: string]: any;
+};
 export type MarkedExtension = MarkedOptions;
 
 export interface Marked {
@@ -49,8 +52,6 @@ export interface Marked {
   walkTokens: (arg0: Token[], arg1: (arg0: Token) => any) => any[];
   [key: string]: any;
 }
-
-export type Links = { [key: string]: { href: string; title?: string } };
 
 export declare function member(arg0: unknown, arg1: string): any;
 

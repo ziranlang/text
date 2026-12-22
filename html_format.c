@@ -67,5 +67,11 @@ static Value fragment_call(Value context, Value args) {
 }
 
 static void zx_module_init(void) {
+  zxv_type_source(
+      "export interface HtmlNode { kind: \"text\" | \"element\"; text?: string; "
+      "tag?: string; attributes?: Record<string, string>; children?: "
+      "HtmlNode[]; }\n"
+      "export interface HtmlFragment { children: HtmlNode[]; }\n"
+      "export declare const parseFragment: (source: string) => HtmlFragment;\n");
   zxv_export("parseFragment", zxv_bind(fragment_call, zx_undefined()));
 }
