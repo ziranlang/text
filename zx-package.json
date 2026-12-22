@@ -3,9 +3,6 @@
   "name": "ziran/text",
   "license": "BSD-3-Clause",
   "description": "Text helpers for trimming, formatting, UTF-8, regular expressions and Markdown.",
-  "dependencies": {
-    "ziran/javascript": "3a8fd0ebf5daa8cfc47aeb74e19ff0e9146f79e4"
-  },
   "entries": {
     "ascii": {
       "source": "ascii.c",
