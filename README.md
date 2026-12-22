@@ -17,6 +17,11 @@ Each entry is a C module. Its exports serve C, TypeScript and Lua directly.
 The `*.types.d.ts` inputs describe compile-time shapes. Run
 `npm run bindings -- modules/text` in the SDK to update editor declarations.
 
+C programs convert plain buffers with `zx_text_utf8_to_utf16`,
+`zx_text_utf16_to_utf8`, `zx_text_utf8_to_wide` and `zx_text_wide_to_utf8` from
+`ziran_text.h`. Each returns how much it read and wrote, and whether it stopped at
+invalid text, a character cut off at the end, or a full output.
+
 `utf8.byteLength(text)` counts the bytes that `utf8.encodeUtf8(text)` writes.
 For example, `"café"` takes five bytes and `"😀"` takes four. These text
 operations and `displayWidth` interpret Lua strings as UTF-8, replacing invalid

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ziran_text.h` converts UTF-8 to and from UTF-16 and `wchar_t` on plain buffers, with a bounded output and exact error positions.
+
 - Restore the Markdown cursor, line and span declarations from typed C99
   records, including optional editor fields and the exact inline style names.
 
