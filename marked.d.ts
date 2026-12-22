@@ -41,7 +41,7 @@ export interface Marked {
   defaults: MarkedOptions;
   parse: (arg0: string, arg1?: MarkedOptions) => any;
   parseInline: (arg0: string, arg1?: MarkedOptions) => any;
-  use: (arg0: MarkedExtension[]) => Marked;
+  use: (...arg0: MarkedExtension[]) => Marked;
   setOptions: (arg0: MarkedOptions) => Marked;
   options: (arg0: MarkedOptions) => Marked;
   lexer: (arg0: string, arg1?: MarkedOptions) => TokensList;
@@ -58,8 +58,8 @@ export declare function createDocument(): MarkedDocument;
 
 export declare const Hooks: {
   new (arg0?: MarkedOptions): any;
-  passThroughHooks: any;
-  passThroughHooksRespectAsync: any;
+  passThroughHooks: Set<string>;
+  passThroughHooksRespectAsync: Set<string>;
 };
 export declare const TextRenderer: { new (): any };
 export declare const Renderer: { new (arg0?: MarkedOptions): any };
@@ -82,7 +82,7 @@ export declare function options(arg0: MarkedOptions): MarkedFunction;
 
 export declare function setOptions(arg0: MarkedOptions): MarkedFunction;
 
-export declare function use(arg0: MarkedExtension[]): MarkedFunction;
+export declare function use(...arg0: MarkedExtension[]): MarkedFunction;
 
 export declare function getDefaults(): MarkedOptions;
 
@@ -96,4 +96,4 @@ export declare function parseInline(arg0: string, arg1?: MarkedOptions): any;
 
 export declare const parse: MarkedFunction;
 export declare const marked: MarkedFunction;
-export declare const Marked: { new (arg0: MarkedExtension[]): Marked };
+export declare const Marked: { new (...arg0: MarkedExtension[]): Marked };
