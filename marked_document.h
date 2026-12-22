@@ -324,8 +324,7 @@ static Value parseDocument(Value document, Value args) {
   }
   Value refresh = zxv_bind(refreshDocument, zxv_list(document, options, text));
   if (flag(options, "async")) {
-    Value promise = zxv_method1(zxv_promise_resolve(text), "then", refresh);
-    return zxv_method1(promise, "catch", zxv_bind(onError, options));
+    return runAsync(refresh, 1, text, options);
   }
   Value result = zxv_protect(refresh);
   return truth(at(result, 0)) ? at(result, 1)

@@ -176,6 +176,87 @@ static void walk(Value options, Value tokens, Value callback, Value values) {
   }
 }
 
+/* Hooks and walkTokens can answer later, with a result or any object that has a
+   "then" function. */
+static bool waits(Value value) {
+  return truth(zxv_promise_info(value)) ||
+         (is(zxv_typeof(value), "object") && !equal(value, zxv_null()) &&
+          is(zxv_typeof(field(value, "then")), "function"));
+}
+
+static Value deliver(Value call, Value args) {
+  return zxv_call2(at(call, 0), at(call, 1), at(args, 0));
+}
+
+/* Calls done(state, value) or failed(state, error) in a turn of its own. */
+static void waitFor(Value value, Value done, Value failed, Value state) {
+  if (truth(zxv_promise_info(value))) {
+    zxv_awaitable_react(value, done, failed, state);
+  } else if (waits(value)) {
+    zxv_method2(value, "then", zxv_bind(deliver, zxv_list(done, state)),
+                zxv_bind(deliver, zxv_list(failed, state)));
+  } else {
+    zxv_job_enqueue(done, zxv_list(state, value));
+  }
+}
+
+static Value settleFailed(Value result, Value error) {
+  zxv_awaitable_settle(result, error, 1);
+  return missing();
+}
+
+static Value settle(Value result, Value value) {
+  if (waits(value)) {
+    waitFor(value, zxv_callback(settle), zxv_callback(settleFailed), result);
+  } else {
+    zxv_awaitable_settle(result, value, 0);
+  }
+  return missing();
+}
+
+/* Settles RESULT with what WORK, a call without arguments, gives. */
+static Value settleWith(Value result, Value work) {
+  Value outcome = zxv_protect(work);
+  return truth(at(outcome, 0)) ? settle(result, at(outcome, 1))
+                               : settleFailed(result, at(outcome, 1));
+}
+
+static Value call(Value context, Value args) {
+  return zxv_call1(at(context, 0), at(context, 1));
+}
+
+static Value hookDone(Value state, Value value) {
+  return settleWith(at(state, 0), zxv_bind(call, zxv_list(at(state, 1), value)));
+}
+
+static Value hookFailed(Value state, Value error) {
+  return settleFailed(at(state, 0), error);
+}
+
+/* A walk is over when every result it collected has arrived. */
+static Value walkDone(Value walk, Value value) {
+  Value open = num(zxv_as_number(field(walk, "open")) - 1);
+  set(walk, "open", open);
+  if (equal(open, num(0))) {
+    settle(field(walk, "result"), missing());
+  }
+  return missing();
+}
+
+static Value walkFailed(Value walk, Value error) {
+  return settleFailed(field(walk, "result"), error);
+}
+
+static Value walkResults(Value values) {
+  Value result = zxv_awaitable_new();
+  Value walk = record("result", result, "open", num(length(values) + 1));
+  for (int i = 0; i < length(values); i++) {
+    waitFor(at(values, i), zxv_callback(walkDone), zxv_callback(walkFailed), walk);
+  }
+  walkDone(walk, missing());
+  return result;
+}
+
 static Value chained(Value context, Value args) {
   Value current = at(context, 0), previous = at(context, 1), kind = at(context, 2);
   Value result = zxv_call(current, args);
@@ -187,7 +268,10 @@ static Value chained(Value context, Value args) {
   }
   if (is(kind, "hooks")) {
     if (truth(zxv_promise_info(result))) {
-      return zxv_method1(result, "then", previous);
+      Value next = zxv_awaitable_new();
+      zxv_awaitable_react(result, zxv_callback(hookDone), zxv_callback(hookFailed),
+                          zxv_list(next, previous));
+      return next;
     }
     return zxv_call1(previous, result);
   }
@@ -283,7 +367,7 @@ static Value stage(Value ctx, Value args) {
     if (flag(options, "walkTokens")) {
       walk(options, input, field(options, "walkTokens"), values);
     }
-    return flag(options, "async") ? zxv_promise_all(values) : values;
+    return flag(options, "async") ? walkResults(values) : values;
   }
   case 5:
     return flag(hooks, "provideParser")
@@ -317,6 +401,38 @@ static Value onError(Value options, Value args) {
   return missing();
 }
 
+static Value reportError(Value context, Value args) {
+  return onError(at(context, 0), zxv_list(at(context, 1)));
+}
+
+/* The asynchronous form runs one stage per turn. */
+static Value runFailed(Value run, Value error) {
+  return settleWith(field(run, "result"),
+                    zxv_bind(reportError, zxv_list(field(run, "options"), error)));
+}
+
+static Value runStage(Value run, Value value) {
+  double left = zxv_as_number(field(run, "left"));
+  if (!left) {
+    return settle(field(run, "result"), value);
+  }
+  set(run, "left", num(left - 1));
+  Value outcome = zxv_protect(zxv_bind(call, zxv_list(field(run, "work"), value)));
+  if (!truth(at(outcome, 0))) {
+    return runFailed(run, at(outcome, 1));
+  }
+  waitFor(at(outcome, 1), zxv_callback(runStage), zxv_callback(runFailed), run);
+  return missing();
+}
+
+static Value runAsync(Value work, int stages, Value input, Value options) {
+  Value result = zxv_awaitable_new();
+  Value run =
+      record("work", work, "left", num(stages), "options", options, "result", result);
+  waitFor(input, zxv_callback(runStage), zxv_callback(runFailed), run);
+  return result;
+}
+
 static Value parseMarkdown(Value options, Value input, bool block) {
   Value ctx = record("options", options, "input", input, "block", boolean(block),
                      "step", num(0));
@@ -327,11 +443,7 @@ static Value parseMarkdown(Value options, Value input, bool block) {
     set(options, "hooks", hooks);
   }
   if (flag(options, "async")) {
-    Value promise = zxv_promise_resolve(input), next = zxv_bind(stage, ctx);
-    for (int i = 0; i < 8; i++) {
-      promise = zxv_method1(promise, "then", next);
-    }
-    return zxv_method1(promise, "catch", zxv_bind(onError, options));
+    return runAsync(zxv_bind(stage, ctx), 8, input, options);
   }
   Value result = zxv_protect(zxv_bind(parseSync, ctx));
   return truth(at(result, 0)) ? at(result, 1)
