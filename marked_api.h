@@ -54,7 +54,8 @@ static Value matchRule(Value context, Value args) {
   } else {
     Value pattern = field(rule, "compiled");
     if (!truth(pattern)) {
-      pattern = zxv_regexp(field(rule, "source"), field(rule, "flags"));
+      pattern = zxv_call1(zxv_import("ziran/javascript/regexp.c", "newRegExp"),
+                          zxv_list(field(rule, "source"), field(rule, "flags")));
       set(rule, "compiled", pattern);
     }
     set(pattern, "lastIndex", field(rule, "lastIndex"));
