@@ -28,9 +28,16 @@ static inline int zx_text_valid_scalar(unsigned code, unsigned count) {
 
 /* Bounds of the byte after LEAD. They exclude overlong forms, surrogates and
  * numbers above 10FFFF; every later byte is 80 to BF. */
-static inline void zx_text_second_byte(unsigned lead, unsigned *low, unsigned *high) {
-  *low = lead == 0xe0 ? 0xa0 : lead == 0xf0 ? 0x90 : 0x80;
-  *high = lead == 0xed ? 0x9f : lead == 0xf4 ? 0x8f : 0xbf;
+static inline unsigned zx_text_second_low(unsigned lead) {
+  return lead == 0xe0 ? 0xa0 : lead == 0xf0 ? 0x90 : 0x80;
+}
+
+static inline unsigned zx_text_second_high(unsigned lead) {
+  return lead == 0xed ? 0x9f : lead == 0xf4 ? 0x8f : 0xbf;
+}
+
+static inline int zx_text_is_pair(unsigned high, unsigned low) {
+  return high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff;
 }
 
 static inline unsigned zx_text_join_pair(unsigned high, unsigned low) {
@@ -41,18 +48,32 @@ static inline size_t zx_text_utf8_width(unsigned code) {
   return code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
 }
 
+/* The bytes that encode CODE: the first of WIDTH bytes, and the later one that
+ * holds the six bits from SHIFT. Macros, as every character passes them. */
+#define ZX_TEXT_UTF8_FIRST(code, width)                                                \
+  (((0xff00u >> (width)) & 0xff) | ((code) >> (6 * ((width) - 1))))
+#define ZX_TEXT_UTF8_LATER(code, shift) (0x80 | (((code) >> (shift)) & 63))
+
 static inline size_t zx_text_utf8_sequence(unsigned code, unsigned char *out) {
   if (code < 0x80) {
     out[0] = (unsigned char)code;
     return 1;
   }
-  size_t width = zx_text_utf8_width(code);
-  for (size_t i = width - 1; i > 0; i--) {
-    out[i] = (unsigned char)(0x80 | (code & 63));
-    code >>= 6;
+  unsigned width = (unsigned)zx_text_utf8_width(code);
+  out[0] = (unsigned char)ZX_TEXT_UTF8_FIRST(code, width);
+  for (unsigned i = 1; i < width; i++) {
+    out[i] = (unsigned char)ZX_TEXT_UTF8_LATER(code, 6 * (width - 1 - i));
   }
-  out[0] = (unsigned char)(((0xffu << (8 - width)) & 0xffu) | code);
   return width;
+}
+
+/* The two units of a CODE above FFFF. */
+static inline unsigned zx_text_high_unit(unsigned code) {
+  return 0xd800 | ((code - 0x10000) >> 10);
+}
+
+static inline unsigned zx_text_low_unit(unsigned code) {
+  return 0xdc00 | (code & 0x3ff);
 }
 
 static inline size_t zx_text_utf16_sequence(unsigned code, uint16_t *out) {
@@ -60,8 +81,8 @@ static inline size_t zx_text_utf16_sequence(unsigned code, uint16_t *out) {
     out[0] = (uint16_t)code;
     return 1;
   }
-  out[0] = (uint16_t)(0xd800 | ((code - 0x10000) >> 10));
-  out[1] = (uint16_t)(0xdc00 | (code & 0x3ff));
+  out[0] = (uint16_t)zx_text_high_unit(code);
+  out[1] = (uint16_t)zx_text_low_unit(code);
   return 2;
 }
 
@@ -88,12 +109,12 @@ static inline ZxTextStatus zx_text_utf8_next(const unsigned char *bytes, size_t 
     ++*at;
     return ZX_TEXT_OK;
   }
-  unsigned following = zx_text_continuation_count(lead), low, high;
+  unsigned following = zx_text_continuation_count(lead);
   if (!following) {
     return ZX_TEXT_INVALID;
   }
   unsigned value = lead & (0x7f >> (following + 1));
-  zx_text_second_byte(lead, &low, &high);
+  unsigned low = zx_text_second_low(lead), high = zx_text_second_high(lead);
   for (unsigned i = 1; i <= following; i++) {
     if (i >= length - *at) {
       return ZX_TEXT_SPLIT;
@@ -167,7 +188,7 @@ static inline ZxTextStatus zx_text_utf16_pair(unsigned first, unsigned second,
   if (!has_second) {
     return ZX_TEXT_SPLIT;
   }
-  if (second < 0xdc00 || second > 0xdfff) {
+  if (!zx_text_is_pair(first, second)) {
     return ZX_TEXT_INVALID;
   }
   *code = zx_text_join_pair(first, second);

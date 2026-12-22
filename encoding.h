@@ -8,9 +8,11 @@
 static inline unsigned zx_text_scalar(zx_value text, double *at, double length) {
   unsigned code = (unsigned)zxv_char_code(text, (*at)++);
   if (code >= 0xd800 && code <= 0xdbff && *at < length) {
-    size_t count;
-    zx_text_utf16_pair(code, (unsigned)zxv_char_code(text, *at), 1, &code, &count);
-    *at += (double)(count - 1);
+    unsigned next = (unsigned)zxv_char_code(text, *at);
+    if (next >= 0xdc00 && next <= 0xdfff) {
+      (*at)++;
+      return zx_text_join_pair(code, next);
+    }
   }
   return code;
 }
