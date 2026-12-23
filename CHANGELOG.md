@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Serialized HTML shows the name of a customized element (`HtmlNode.is`) that has no `is` attribute.
 - `marked` is now the module `ziran/marked`.
 - `ziran_text.h` converts UTF-8 to and from UTF-16 and `wchar_t` on plain buffers, with a bounded output and exact error positions.
 

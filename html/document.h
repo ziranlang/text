@@ -43,6 +43,9 @@ typedef struct HtmlNode {
   const struct HtmlNode *template_content;
   /* The whitespace-normalized text of an option without a value attribute. */
   const char *option_text;
+  /* The name of a customized element, which serialization shows where no attribute has
+   * it, or null. */
+  const char *is;
   HtmlNamespace ns;
 } HtmlNode;
 

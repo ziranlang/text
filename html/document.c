@@ -1569,18 +1569,26 @@ static void serialize_escaped(HtmlSerialization *output, const char *bytes,
   serialize_bytes(output, bytes + start, length - start);
 }
 
+static void serialize_attribute(HtmlSerialization *output, const char *name,
+                                const char *value) {
+  serialize_string(output, " ");
+  serialize_string(output, name);
+  serialize_string(output, "=\"");
+  serialize_escaped(output, value, strlen(value), 1);
+  serialize_string(output, "\"");
+}
+
 static void serialize_start(HtmlSerialization *output, const HtmlNode *node) {
   switch (node->type) {
   case HTML_ELEMENT:
     serialize_string(output, "<");
     serialize_string(output, node->name);
+    if (node->is && !html_element_attribute(node, "is")) {
+      serialize_attribute(output, "is", node->is);
+    }
     for (const HtmlAttribute *attribute = node->attributes; attribute;
          attribute = attribute->next) {
-      serialize_string(output, " ");
-      serialize_string(output, attribute->name);
-      serialize_string(output, "=\"");
-      serialize_escaped(output, attribute->value, strlen(attribute->value), 1);
-      serialize_string(output, "\"");
+      serialize_attribute(output, attribute->name, attribute->value);
     }
     serialize_string(output, ">");
     break;
