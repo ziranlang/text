@@ -20,10 +20,6 @@
       "source": "format.c",
       "kind": "library"
     },
-    "marked": {
-      "source": "marked.c",
-      "kind": "library"
-    },
     "markdown_format": {
       "source": "markdown_format.c",
       "kind": "library"
