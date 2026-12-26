@@ -84,6 +84,14 @@ static const char *network_url(HtmlParser *parser, const char *input) {
   *colon = ':';
   char *host = colon + 3;
   char *path = host + strcspn(host, "/\\?#");
+  /* Only the last @ terminates userinfo. Earlier ones are percent-encoded
+   * along with reserved characters in the username and password. */
+  char *userinfo = host;
+  for (char *p = host; p != path; ++p) {
+    if (*p == '@') {
+      host = p + 1;
+    }
+  }
   char *port = path;
   for (char *p = host; p != path; ++p) {
     if (*p == ':') {
@@ -99,8 +107,23 @@ static const char *network_url(HtmlParser *parser, const char *input) {
     return input;
   }
   char *url = html_allocate(parser, length * 3 + 4);
-  memcpy(url, address, port - address);
-  char *out = url + (port - address);
+  memcpy(url, address, userinfo - address);
+  char *out = url + (userinfo - address);
+  if (host != userinfo) {
+    const char *reserved = "\"<>`{}^:;=@[]|";
+    char *last = host - 1, *password = memchr(userinfo, ':', last - userinfo);
+    char *before = out;
+    out = escape_bytes(out, userinfo, password ? password : last, reserved);
+    if (password && password + 1 < last) {
+      *out++ = ':';
+      out = escape_bytes(out, password + 1, last, reserved);
+    }
+    if (out != before) {
+      *out++ = '@';
+    }
+  }
+  memcpy(out, host, port - host);
+  out += port - host;
   if (port != path && port + 1 != path) {
     unsigned number = 0;
     for (char *p = port + 1; p != path; ++p) {
