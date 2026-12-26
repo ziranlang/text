@@ -104,17 +104,26 @@ static Value formatTokens(Value nodes) {
   return result;
 }
 
-static Value zx_format_document(Value source, Value options) {
+/* CommonMark and GFM §2.3 apply before block or inline recognition. */
+static Value standardText(Value source) {
   require_string(source, "Markdown requires text");
+  Value text = zxv_to_string(source), nul = zxv_char(0);
+  if (zxv_as_number(zxv_method1(text, "indexOf", nul)) < 0) {
+    return text;
+  }
+  return zxv_method1(zxv_method1(text, "split", nul), "join", zxv_char(0xfffd));
+}
+
+static Value zx_format_document(Value source, Value options) {
   Value dialect = formatOptions(options), lexer = formatLexer(dialect),
-        tokens = lex(lexer, source);
+        tokens = lex(lexer, standardText(source));
   return record("children", formatNodes(tokens), "references", field(tokens, "links"),
                 "options", dialect);
 }
 
 static Value zx_format_inline(Value source, Value options) {
-  require_string(source, "Markdown requires text");
-  return formatNodes(inlineTokens(formatLexer(options), normalize(source), array()));
+  return formatNodes(
+      inlineTokens(formatLexer(options), normalize(standardText(source)), array()));
 }
 
 static Value zx_format_html(Value document, Value options) {

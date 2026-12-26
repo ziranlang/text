@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- CommonMark and GFM replace embedded NULs with U+FFFD before parsing.
 - HTML `style`, `ul`, `li` and `param` elements reflect their `type` attribute.
 - Serialized HTML shows the name of a customized element (`HtmlNode.is`) that has no `is` attribute.
 - `marked` is now the module `ziran/marked`.
@@ -20,8 +21,7 @@
 
 - Extend the shared Markdown C99 parser and renderer to pass all 652 official
   CommonMark 0.31.2 and 677 published GFM 0.29-gfm examples with exact HTML.
-  Keep explicit dialect and extension policies, full HTML5 named entities,
-  and Marked's independent defaults over the same parser and document core.
+  Preserve Marked defaults, extension policies and full HTML5 named entities.
 
 - Extract the complete Markdown block/inline grammar and HTML traversal into
   a shared portable core. Add neutral document and inline trees through
