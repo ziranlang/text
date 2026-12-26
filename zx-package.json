@@ -4,6 +4,10 @@
   "license": "BSD-3-Clause",
   "description": "Text helpers for trimming, formatting, UTF-8, regular expressions and Markdown.",
   "entries": {
+    "standards": {
+      "source": "standards.c",
+      "kind": "library"
+    },
     "ascii": {
       "source": "ascii.c",
       "kind": "library"

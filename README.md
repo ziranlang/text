@@ -200,3 +200,10 @@ core independent of ICU's C++ runtime and platform locale. Regenerate with
 [Unicode 17 archive](https://www.unicode.org/Public/17.0.0/ucd/UCD.zip)
 under UNICODE-LICENSE.txt. Run `python3 tests/coverage/unicode-checks/run.py`
 from the SDK root for all official vectors.
+
+Import `ziran/text/standards.c` from ZX. `transform(text, mode)` takes
+0–6 for NFD, NFC, NFKD, NFKC, full, simple and full Turkic folding respectively.
+`boundaries(text, mode)` takes 0–3 for grapheme, word, sentence and line.
+`visualOrder(text, direction)` takes -1 for automatic, 0 for LTR or 1 for RTL.
+Both return zero-based scalar offsets. Lone surrogates become U+FFFD.
+See `examples/core/unicode` in the SDK for six runnable frontends.
