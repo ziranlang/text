@@ -179,3 +179,24 @@ encoding but lacked full casing. These mappings and algorithms come from
 the SDK's existing Unicode 15.1 implementation (Unicode License V3 data,
 BSD-3-Clause code); no host ICU dependency is needed for these operations.
 The runtime string adapter and UI uppercase transform share this core.
+
+## Unicode 17.0.0
+
+`standards.h` accepts Unicode scalar arrays with explicit lengths. Allocate
+18 output scalars per input (check multiplication before allocating) for
+`zx_unicode_transform`, which returns the length for NFD, NFC, NFKD, NFKC,
+full, simple or Turkic folding. `zx_unicode_breaks` writes n+1 boundary flags
+for default graphemes, words, sentences or line opportunities and returns
+zero on allocation failure. `paragraph.h` provides `zx_unicode_paragraph`
+for a single paragraph on one line, returning the base level or -1 on error.
+Supply n characters and n indices for resolved levels and visual order.
+X9 controls have level 255 and are omitted from the visual indices.
+
+The bidi resolver adapts Ziran UI revision ffb4e001ca95 (BSD-3-Clause),
+adding L1/L2 and recoverable allocation failures. The other algorithms use
+Unicode UAX 15, 29 and 14 and CaseFolding data directly. This keeps the C99
+core independent of ICU's C++ runtime and platform locale. Regenerate with
+`python3 tools/standards.py UCD.zip > standards_data.h` from the official
+[Unicode 17 archive](https://www.unicode.org/Public/17.0.0/ucd/UCD.zip)
+under UNICODE-LICENSE.txt. Run `python3 tests/coverage/unicode-checks/run.py`
+from the SDK root for all official vectors.

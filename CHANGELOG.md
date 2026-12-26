@@ -1,6 +1,6 @@
 # Changelog
-
 ## Unreleased
+- Unicode 17 normalization, case folding, text boundaries and bidirectional paragraph order are available in C99.
 - CommonMark and GFM replace embedded NULs with U+FFFD before parsing.
 - HTML `style`, `ul`, `li` and `param` elements reflect their `type` attribute.
 - Serialized HTML shows the name of a customized element (`HtmlNode.is`) that has no `is` attribute.
