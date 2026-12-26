@@ -232,6 +232,49 @@ static inline ZxTextResult zx_text_utf16_to_utf8(const uint16_t *text, size_t le
 
 /* The same for wchar_t: UTF-16 where it has two bytes, as on Windows, and one
  * code point per unit elsewhere. */
+/* Native-endian UTF-32 scalar buffers. Never split a scalar on a short write. */
+static inline ZxTextResult zx_text_utf8_to_utf32(const char *text, size_t length,
+                                                 uint32_t *out, size_t capacity) {
+  ZxTextResult result = {ZX_TEXT_OK, 0, 0};
+  while (result.read < length) {
+    unsigned code;
+    size_t next = result.read;
+    result.status =
+        zx_text_utf8_next((const unsigned char *)text, length, &next, &code);
+    if (result.status != ZX_TEXT_OK) {
+      break;
+    }
+    if (out) {
+      if (result.written == capacity) {
+        result.status = ZX_TEXT_FULL;
+        break;
+      }
+      out[result.written] = code;
+    }
+    result.written++;
+    result.read = next;
+  }
+  return result;
+}
+
+static inline ZxTextResult zx_text_utf32_to_utf8(const uint32_t *text, size_t length,
+                                                 char *out, size_t capacity) {
+  ZxTextResult result = {ZX_TEXT_OK, 0, 0};
+  while (result.read < length) {
+    uint32_t code = text[result.read];
+    if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+      result.status = ZX_TEXT_INVALID;
+      break;
+    }
+    result.status = zx_text_utf8_put(code, out, capacity, &result.written);
+    if (result.status != ZX_TEXT_OK) {
+      break;
+    }
+    result.read++;
+  }
+  return result;
+}
+
 static inline ZxTextResult zx_text_utf8_to_wide(const char *text, size_t length,
                                                 wchar_t *out, size_t capacity) {
   ZxTextResult result = {ZX_TEXT_OK, 0, 0};

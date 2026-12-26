@@ -124,6 +124,22 @@ int main(void) {
   assert(!memcmp(back, utf8, BYTES));
   wide[1] = (wchar_t)0xdc00;
   is(zx_text_wide_to_utf8(wide, count, NULL, 0), ZX_TEXT_INVALID, 1, 1);
+  uint32_t scalars[POINTS];
+  is(zx_text_utf8_to_utf32(utf8, BYTES, NULL, 0), ZX_TEXT_OK, BYTES, POINTS);
+  is(zx_text_utf8_to_utf32(utf8, BYTES, scalars, 3), ZX_TEXT_FULL, 6, 3);
+  is(zx_text_utf8_to_utf32(utf8, 9, scalars, POINTS), ZX_TEXT_SPLIT, 6, 3);
+  is(zx_text_utf8_to_utf32(utf8, BYTES, scalars, POINTS), ZX_TEXT_OK, BYTES, POINTS);
+  for (size_t i = 0; i < POINTS; i++) {
+    assert(scalars[i] == points[i]);
+  }
+  is(zx_text_utf32_to_utf8(scalars, POINTS, NULL, 0), ZX_TEXT_OK, POINTS, BYTES);
+  is(zx_text_utf32_to_utf8(scalars, POINTS, back, 9), ZX_TEXT_FULL, 3, 6);
+  is(zx_text_utf32_to_utf8(scalars, POINTS, back, BYTES), ZX_TEXT_OK, POINTS, BYTES);
+  assert(!memcmp(back, utf8, BYTES));
+  scalars[1] = 0xd800;
+  is(zx_text_utf32_to_utf8(scalars, POINTS, NULL, 0), ZX_TEXT_INVALID, 1, 1);
+  scalars[1] = 0x110000;
+  is(zx_text_utf32_to_utf8(scalars, POINTS, NULL, 0), ZX_TEXT_INVALID, 1, 1);
   printf("PASS: text buffers\n");
   return 0;
 }
