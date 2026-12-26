@@ -1,18 +1,15 @@
 # Changelog
 
 ## Unreleased
-
+- HTML `style`, `ul`, `li` and `param` elements reflect their `type` attribute.
 - Serialized HTML shows the name of a customized element (`HtmlNode.is`) that has no `is` attribute.
 - `marked` is now the module `ziran/marked`.
 - `ziran_text.h` converts UTF-8 to and from UTF-16 and `wchar_t` on plain buffers, with a bounded output and exact error positions.
-
 - Restore the Markdown cursor, line and span declarations from typed C99
   records, including optional editor fields and the exact inline style names.
-
 - Share the byte-span pattern matcher through `pattern.h` and `pattern.matchAt`.
   Captures and errors use explicit offsets and status values; Lua retains its
   indexing, capture values and replacement callback policy.
-
 - Share Unicode 15.1 full UTF-16 casing through `case.h` and the portable
   `casing` entry, including contextual sigma, expanding mappings, Turkic and
   Lithuanian modes. Preserve isolated surrogates and supplementary characters.

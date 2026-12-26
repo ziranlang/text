@@ -41,7 +41,7 @@ static const Reflection strings[] = {
     {"a link", "hreflang", NULL},
     {"a area link", "rel", NULL},
     {"a area base form", "target", NULL},
-    {"a embed link object ol script source", "type", NULL},
+    {"a embed li link object ol param script source style ul", "type", NULL},
     {"area img input", "alt", NULL},
     {"area", "coords", NULL},
     {"area", "shape", NULL},
