@@ -97,7 +97,18 @@ The engine supports alternation, classes, anchors, greedy and lazy repetition,
 named and numbered captures and single-digit numeric backreferences. Word,
 digit and space classes and case folding use ASCII. Compile flags are
 `ZX_REGEX_IGNORECASE`, `ZX_REGEX_MULTILINE`, `ZX_REGEX_DOTALL` and
-`ZX_REGEX_VERBOSE`. Limits are 31 capture groups, 96 levels of nesting,
+`ZX_REGEX_VERBOSE`. Add `ZX_REGEX_WORD_EDGES` to recognize `\<` and `\>`
+as the start and end of a word.
+
+`zx_regex_search_options` takes one extra argument before the result. Use
+`ZX_REGEX_LONGEST` to prefer the longest match at the first matching byte,
+with `ZX_REGEX_REPEAT_CAPTURES` to report the final greedy iteration of an
+unbounded group. `ZX_REGEX_STRICT_END` requires `$` to reach the end outside
+multiline mode. `ZX_REGEX_NOTBOL` and `ZX_REGEX_NOTEOL` exclude the two buffer
+boundaries from line anchors. Options affect only that call. The original
+`zx_regex_search` still returns the first successful path.
+
+Limits are 31 capture groups, 96 levels of nesting,
 128 classes, 2,048 compiled nodes and 200,000 steps per candidate start.
 
 ## Shared Markdown format

@@ -12,7 +12,17 @@ enum {
   ZX_REGEX_IGNORECASE = 1,
   ZX_REGEX_MULTILINE = 2,
   ZX_REGEX_DOTALL = 4,
-  ZX_REGEX_VERBOSE = 8
+  ZX_REGEX_VERBOSE = 8,
+  ZX_REGEX_WORD_EDGES = 16
+};
+
+/* Options for a single search. Keep the compiled expression immutable. */
+enum {
+  ZX_REGEX_LONGEST = 1,
+  ZX_REGEX_NOTBOL = 2,
+  ZX_REGEX_NOTEOL = 4,
+  ZX_REGEX_STRICT_END = 8,
+  ZX_REGEX_REPEAT_CAPTURES = 16
 };
 
 typedef enum {
@@ -51,6 +61,8 @@ typedef enum {
   ZX_REGEX_OP_ANCHOR_EOS,
   ZX_REGEX_OP_WORD_BOUNDARY,
   ZX_REGEX_OP_NON_WORD_BOUNDARY,
+  ZX_REGEX_OP_WORD_START,
+  ZX_REGEX_OP_WORD_END,
   ZX_REGEX_OP_GROUP_START,
   ZX_REGEX_OP_GROUP_END,
   ZX_REGEX_OP_BACKREF,
@@ -79,6 +91,11 @@ typedef struct {
   ZxRegexClass classes[ZX_REGEX_MAX_CLASSES];
   int class_count;
   int group_count;
+  /* A repeated group retains its original subgraph across counted copies. */
+  int group_limit[ZX_REGEX_MAX_GROUPS];
+  int group_entry[ZX_REGEX_MAX_GROUPS];
+  int group_exit[ZX_REGEX_MAX_GROUPS];
+  int group_repeat[ZX_REGEX_MAX_GROUPS];
   char *group_names[ZX_REGEX_MAX_GROUPS];
   int flags;
   int entry;
@@ -88,6 +105,7 @@ typedef struct {
   int start[ZX_REGEX_MAX_GROUPS];
   int end[ZX_REGEX_MAX_GROUPS];
   int steps, last;
+  int first[ZX_REGEX_MAX_GROUPS], iterations[ZX_REGEX_MAX_GROUPS];
   ZxRegexError error;
 } ZxRegexMatch;
 
@@ -356,6 +374,12 @@ static inline ZxRegexFragment zx_regex_parse_atom(ZxRegexParser *rp) {
       return zx_regex_fail_fragment(rp, ZX_REGEX_BAD_ESCAPE);
     }
     unsigned char esc = (unsigned char)rp->pat[rp->pos];
+    if ((rp->prog->flags & ZX_REGEX_WORD_EDGES) && (esc == '<' || esc == '>')) {
+      rp->pos++;
+      int n = zx_regex_emit_node(rp, esc == '<' ? ZX_REGEX_OP_WORD_START
+                                                : ZX_REGEX_OP_WORD_END);
+      return (ZxRegexFragment){n, n};
+    }
     if (esc == 'A') {
       rp->pos++;
       int n = zx_regex_emit_node(rp, ZX_REGEX_OP_ANCHOR_BOS);
@@ -485,6 +509,9 @@ static inline ZxRegexFragment zx_regex_parse_atom(ZxRegexParser *rp) {
     if (ge < 0) {
       return (ZxRegexFragment){-1, -1};
     }
+    rp->prog->group_limit[grp] = rp->prog->group_count;
+    rp->prog->group_entry[grp] = gs;
+    rp->prog->group_exit[grp] = ge;
     rp->prog->nodes[gs].group = grp;
     rp->prog->nodes[ge].group = grp;
     rp->prog->nodes[gs].out = inner.start;
@@ -571,6 +598,9 @@ static inline ZxRegexFragment zx_regex_parse_piece(ZxRegexParser *rp) {
   int lazy = rp->pos < rp->len && rp->pat[rp->pos] == '?';
   if (lazy) {
     rp->pos++;
+  }
+  if (p->nodes[atom.start].op == ZX_REGEX_OP_GROUP_START) {
+    p->group_repeat[p->nodes[atom.start].group] = max;
   }
   if (max == 0) {
     int empty = zx_regex_emit_node(rp, ZX_REGEX_OP_EMPTY);
@@ -775,6 +805,7 @@ static inline int zx_regex_backtrack(const ZxRegex *p, ZxRegexStack *stack,
       return n->out1;
     }
     if (n->op == ZX_REGEX_OP_GROUP_START) {
+      st->iterations[n->group]--;
       st->start[n->group] = f.saved;
     } else if (n->op == ZX_REGEX_OP_GROUP_END) {
       st->end[n->group] = f.saved;
@@ -800,10 +831,41 @@ static inline int zx_regex_equal(int a, int b, int flags) {
                                        : a == b;
 }
 
-static inline int zx_regex_execute(const ZxRegex *p, const char *str, int len, int pos,
-                                   int fullmatch, ZxRegexMatch *st,
-                                   ZxRegexStack *stack) {
-  int node = p->entry;
+/* At the earliest starting byte prefer the longest complete span. When two
+   paths tie, compare the captures in opening order. A different start may
+   reflect a later iteration of a repeated group, so retain its greedy order. */
+static inline int zx_regex_longer(const ZxRegexMatch *next, const ZxRegexMatch *best,
+                                  const ZxRegex *p, int options) {
+  for (int i = 0; i <= p->group_count; i++) {
+    if ((options & ZX_REGEX_REPEAT_CAPTURES) && p->group_repeat[i] > 1) {
+      if (next->iterations[i] != best->iterations[i]) {
+        return next->iterations[i] > best->iterations[i];
+      }
+      if (next->start[i] != best->start[i]) {
+        return next->start[i] > best->start[i];
+      }
+    }
+    if (next->start[i] != best->start[i]) {
+      return 0;
+    }
+    if (next->end[i] != best->end[i]) {
+      return next->end[i] > best->end[i];
+    }
+  }
+  return 0;
+}
+
+static inline int zx_regex_execute_range(const ZxRegex *p, const char *str, int len,
+                                         int pos, int fullmatch, ZxRegexMatch *st,
+                                         ZxRegexStack *stack, int options, int group,
+                                         int limit) {
+  if (group < 0 || group > p->group_count || limit < pos || limit > len || pos < 0) {
+    return 0;
+  }
+  int node = group ? p->group_entry[group] : p->entry;
+  int stop = group ? p->nodes[p->group_exit[group]].out : -1;
+  int found = 0;
+  ZxRegexMatch best;
   stack->count = 0;
   while (node >= 0) {
     if (++st->steps > ZX_REGEX_MAX_STEPS) {
@@ -812,36 +874,45 @@ static inline int zx_regex_execute(const ZxRegex *p, const char *str, int len, i
     }
     const ZxRegexNode *n = &p->nodes[node];
     int ok = 1;
-    switch (n->op) {
+    switch (node == stop ? ZX_REGEX_OP_MATCH : n->op) {
     case ZX_REGEX_OP_MATCH:
       if (!fullmatch || pos == len) {
         st->end[0] = pos;
-        return 1;
+        if (!(options & ZX_REGEX_LONGEST)) {
+          return 1;
+        }
+        if (!found || zx_regex_longer(st, &best, p, options)) {
+          best = *st;
+          found = 1;
+        }
       }
       ok = 0;
       break;
     case ZX_REGEX_OP_EMPTY:
       break;
     case ZX_REGEX_OP_LITERAL:
-      ok = pos < len && zx_regex_equal((unsigned char)str[pos], n->ch, p->flags);
+      ok = pos < limit && zx_regex_equal((unsigned char)str[pos], n->ch, p->flags);
       pos += ok;
       break;
     case ZX_REGEX_OP_ANY:
-      ok = pos < len && ((p->flags & ZX_REGEX_DOTALL) || str[pos] != '\n');
+      ok = pos < limit && ((p->flags & ZX_REGEX_DOTALL) || str[pos] != '\n');
       pos += ok;
       break;
     case ZX_REGEX_OP_CLASS:
-      ok = pos < len &&
+      ok = pos < limit &&
            zx_regex_class_test(&p->classes[n->cls_index], (unsigned char)str[pos],
                                p->flags & ZX_REGEX_IGNORECASE);
       pos += ok;
       break;
     case ZX_REGEX_OP_ANCHOR_BOL:
-      ok = pos == 0 || ((p->flags & ZX_REGEX_MULTILINE) && str[pos - 1] == '\n');
+      ok = pos == 0 ? !(options & ZX_REGEX_NOTBOL)
+                    : (p->flags & ZX_REGEX_MULTILINE) && str[pos - 1] == '\n';
       break;
     case ZX_REGEX_OP_ANCHOR_EOL:
-      ok = pos == len ||
-           (str[pos] == '\n' && ((p->flags & ZX_REGEX_MULTILINE) || pos == len - 1));
+      ok = pos == len ? !(options & ZX_REGEX_NOTEOL)
+                      : str[pos] == '\n' &&
+                            ((p->flags & ZX_REGEX_MULTILINE) ||
+                             (!(options & ZX_REGEX_STRICT_END) && pos == len - 1));
       break;
     case ZX_REGEX_OP_ANCHOR_BOS:
       ok = pos == 0;
@@ -849,11 +920,17 @@ static inline int zx_regex_execute(const ZxRegex *p, const char *str, int len, i
     case ZX_REGEX_OP_ANCHOR_EOS:
       ok = pos == len;
       break;
+    case ZX_REGEX_OP_WORD_START:
+    case ZX_REGEX_OP_WORD_END:
     case ZX_REGEX_OP_WORD_BOUNDARY:
     case ZX_REGEX_OP_NON_WORD_BOUNDARY: {
       int left = pos > 0 && zx_regex_is_word_char((unsigned char)str[pos - 1]);
       int right = pos < len && zx_regex_is_word_char((unsigned char)str[pos]);
-      ok = (left != right) == (n->op == ZX_REGEX_OP_WORD_BOUNDARY);
+      if (n->op == ZX_REGEX_OP_WORD_START || n->op == ZX_REGEX_OP_WORD_END) {
+        ok = left != right && right == (n->op == ZX_REGEX_OP_WORD_START);
+      } else {
+        ok = (left != right) == (n->op == ZX_REGEX_OP_WORD_BOUNDARY);
+      }
       break;
     }
     case ZX_REGEX_OP_BACKREF: {
@@ -864,7 +941,7 @@ static inline int zx_regex_execute(const ZxRegex *p, const char *str, int len, i
       }
       int start = st->start[g];
       int size = start < 0 ? -1 : st->end[g] - start;
-      ok = size >= 0 && size <= len - pos;
+      ok = size >= 0 && size <= limit - pos;
       for (int i = 0; ok && i < size; i++) {
         ok = zx_regex_equal((unsigned char)str[start + i], (unsigned char)str[pos + i],
                             p->flags);
@@ -889,6 +966,9 @@ static inline int zx_regex_execute(const ZxRegex *p, const char *str, int len, i
         return 0;
       }
       if (n->op == ZX_REGEX_OP_GROUP_START) {
+        if (st->iterations[n->group]++ == 0) {
+          st->first[n->group] = pos;
+        }
         st->start[n->group] = pos;
       } else if (n->op == ZX_REGEX_OP_GROUP_END) {
         st->end[n->group] = pos;
@@ -899,15 +979,73 @@ static inline int zx_regex_execute(const ZxRegex *p, const char *str, int len, i
     }
     node = ok ? n->out : zx_regex_backtrack(p, stack, st, &pos);
   }
-  return 0;
+  if (found) {
+    best.steps = st->steps;
+    *st = best;
+  }
+  return found;
+}
+
+static inline int zx_regex_execute(const ZxRegex *p, const char *str, int len, int pos,
+                                   int fullmatch, ZxRegexMatch *st,
+                                   ZxRegexStack *stack) {
+  for (int i = 0; i <= p->group_count; i++) {
+    st->iterations[i] = 0;
+  }
+  return zx_regex_execute_range(p, str, len, pos, fullmatch, st, stack, 0, 0, len);
+}
+
+/* Some callers need the captures from the last greedy iteration of an
+   unbounded group. Its complete byte range is known only after matching the
+   suffix. Walk the same subgraph within that range, preserving the original
+   anchor boundaries and charging each pass to the same step budget. */
+static inline int zx_regex_repeat_captures(const ZxRegex *p, const char *str, int len,
+                                           int options, ZxRegexMatch *st,
+                                           ZxRegexStack *stack) {
+  for (int g = 1; g <= p->group_count; g++) {
+    if (p->group_repeat[g] >= 0 || !st->iterations[g]) {
+      continue;
+    }
+    int pos = st->first[g], limit = st->end[g];
+    for (;;) {
+      ZxRegexMatch part = *st;
+      for (int i = g; i <= p->group_limit[g]; i++) {
+        part.start[i] = part.end[i] = -1;
+        part.iterations[i] = 0;
+      }
+      int found =
+          zx_regex_execute_range(p, str, len, pos, 0, &part, stack, options, g, limit);
+      st->steps = part.steps;
+      if (part.error != ZX_REGEX_OK) {
+        st->error = part.error;
+        return 0;
+      }
+      if (!found) {
+        break;
+      }
+      for (int i = g; i <= p->group_limit[g]; i++) {
+        st->start[i] = part.start[i];
+        st->end[i] = part.end[i];
+        st->iterations[i] = part.iterations[i];
+        if (part.iterations[i]) {
+          st->first[i] = part.first[i];
+        }
+      }
+      if (part.end[g] <= pos) {
+        break;
+      }
+      pos = part.end[g];
+    }
+  }
+  return 1;
 }
 
 /* Byte offsets are relative to str, including when starting in the middle.
    An anchored search tries only start_pos. A full match must end at len.
    On failure, error distinguishes no match from a resource limit. */
-static inline int zx_regex_search(const ZxRegex *p, const char *str, size_t len,
-                                  size_t start_pos, int anchored, int fullmatch,
-                                  ZxRegexMatch *st) {
+static inline int zx_regex_search_options(const ZxRegex *p, const char *str, size_t len,
+                                          size_t start_pos, int anchored, int fullmatch,
+                                          int options, ZxRegexMatch *st) {
   st->error = ZX_REGEX_OK;
   if (len > INT_MAX) {
     st->error = ZX_REGEX_TOO_COMPLEX;
@@ -921,19 +1059,30 @@ static inline int zx_regex_search(const ZxRegex *p, const char *str, size_t len,
   int found = 0;
   for (size_t pos = start_pos; pos <= max_start; pos++) {
     for (int i = 0; i <= p->group_count; i++) {
+      st->iterations[i] = 0;
       st->start[i] = -1;
       st->end[i] = -1;
     }
     st->steps = 0;
     st->last = 0;
     st->start[0] = (int)pos;
-    found = zx_regex_execute(p, str, (int)len, (int)pos, fullmatch, st, &stack);
+    found = zx_regex_execute_range(p, str, (int)len, (int)pos, fullmatch, st, &stack,
+                                   options, 0, (int)len);
     if (found || st->error != ZX_REGEX_OK) {
       break;
     }
   }
+  if (found && (options & ZX_REGEX_REPEAT_CAPTURES)) {
+    found = zx_regex_repeat_captures(p, str, (int)len, options, st, &stack);
+  }
   free(stack.frames);
   return found;
+}
+
+static inline int zx_regex_search(const ZxRegex *p, const char *str, size_t len,
+                                  size_t start_pos, int anchored, int fullmatch,
+                                  ZxRegexMatch *st) {
+  return zx_regex_search_options(p, str, len, start_pos, anchored, fullmatch, 0, st);
 }
 
 #endif

@@ -38,8 +38,7 @@
 - Split URI references into borrowed ranges and resolve dot segments with a
   single path buffer in `uri.h`.
 
-- Share the C99 byte regex engine through `regex.h`. Counted repetitions keep
-  capture identities, and long matches use an explicit backtracking stack.
+- The C99 byte regex engine supports longest matches, word boundaries and repeated captures with a bounded backtracking stack.
 
 - Declare BSD-3-Clause in the package manifest and include the license in the package.
 
