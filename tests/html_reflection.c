@@ -33,6 +33,12 @@ int main(void) {
   HtmlNode anchor = {.type = HTML_ELEMENT, .name = "a"};
   assert(!strcmp(html_reflection_attribute(&anchor, "name", &boolean), "name") &&
          !boolean);
+  HtmlAttribute description = {.name = "longdesc", .value = "about:blank#info"};
+  HtmlNode frame = {.type = HTML_ELEMENT, .name = "iframe", .attributes = &description};
+  assert(!strcmp(html_reflected_property(&frame, "longDesc").text, description.value));
+  assert(!strcmp(html_reflection_attribute(&frame, "longDesc", &boolean), "longdesc") &&
+         !boolean);
+  assert(!html_reflection_attribute(&div, "longDesc", &boolean));
   HtmlNode marquee = {.type = HTML_ELEMENT, .name = "marquee"};
   assert(html_reflected_property(&marquee, "scrollDelay").number == 85);
   assert(html_reflected_property(&marquee, "scrollAmount").number == 6);

@@ -4,6 +4,7 @@ static const Reflection urls[] = {
     {"a area base link", "href", NULL},
     {"audio embed iframe img input script source track video", "src", NULL},
     {"blockquote del ins q", "cite", NULL},
+    {"frame iframe img", "longDesc", "longdesc"},
     {"button input", "formAction", NULL},
     {"form", "action", NULL},
     {"object", "data", NULL},
