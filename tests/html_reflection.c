@@ -1,4 +1,4 @@
-/* The HTML type IDL property reflects its content attribute verbatim. */
+/* IDL reflection respects the element, attribute spelling and value type. */
 #include "../html/internal.h"
 #include <assert.h>
 #include <string.h>
@@ -22,4 +22,18 @@ int main(void) {
   int boolean = 0;
   assert(!html_reflection_attribute(&div, "type", &boolean));
   assert(html_reflected_property(&div, "type").type == HTML_PROPERTY_UNKNOWN);
+  HtmlAttribute character = {.name = "char", .value = "."};
+  HtmlNode cell = {.type = HTML_ELEMENT, .name = "td", .attributes = &character};
+  assert(!strcmp(html_reflected_property(&cell, "ch").text, "."));
+  assert(!strcmp(html_reflection_attribute(&cell, "chOff", &boolean), "charoff") &&
+         !boolean);
+  assert(!strcmp(html_reflection_attribute(&cell, "noWrap", &boolean), "noWrap") &&
+         boolean);
+  assert(!html_reflection_attribute(&div, "ch", &boolean));
+  HtmlNode anchor = {.type = HTML_ELEMENT, .name = "a"};
+  assert(!strcmp(html_reflection_attribute(&anchor, "name", &boolean), "name") &&
+         !boolean);
+  HtmlNode marquee = {.type = HTML_ELEMENT, .name = "marquee"};
+  assert(html_reflected_property(&marquee, "scrollDelay").number == 85);
+  assert(html_reflected_property(&marquee, "scrollAmount").number == 6);
 }
