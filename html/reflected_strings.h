@@ -2,7 +2,7 @@
    parsed document. Never change the attribute used by getAttribute/serialization. */
 static const Reflection urls[] = {
     {"a area base link", "href", NULL},
-    {"audio embed iframe img input script source track video", "src", NULL},
+    {"audio embed frame iframe img input script source track video", "src", NULL},
     {"blockquote del ins q", "cite", NULL},
     {"frame iframe img", "longDesc", "longdesc"},
     {"button input", "formAction", NULL},
@@ -43,6 +43,61 @@ static char *escape_bytes(char *out, const char *from, const char *to,
     }
   }
   return out;
+}
+
+/* WHATWG URL, userinfo percent-encode set. A setter receives unparsed
+ * bytes, so delimiters such as '/' and '?' must also be escaped. */
+static const char userinfo_reserved[] = "\"#<>?`{}^/:;=@[\\]|";
+
+ZIRAN_HTML_API int html_url_set_userinfo(const char *url, int password,
+                                         const char *value, size_t length,
+                                         char **result) {
+  *result = NULL;
+  const char *colon = strchr(url, ':');
+  if (!colon || strncmp(colon, "://", 3) || !strncmp(url, "file:", 5)) {
+    return 0;
+  }
+  const char *start = colon + 3;
+  const char *end = start + strcspn(start, "/?#");
+  const char *at = memchr(start, '@', end - start);
+  const char *host = at ? at + 1 : start;
+  if (host == end) {
+    return 0;
+  }
+  const char *stop = at ? at : start;
+  const char *sep = memchr(start, ':', stop - start);
+  size_t user_size = (size_t)((sep ? sep : stop) - start);
+  size_t pass_size = sep ? (size_t)(stop - sep - 1) : 0;
+  size_t size = strlen(url);
+  if (size > SIZE_MAX - 3 || length > (SIZE_MAX - 3 - size) / 3) {
+    return -1;
+  }
+  char *out = malloc(size + 3 * length + 3);
+  if (!out) {
+    return -1;
+  }
+  memcpy(out, url, start - url);
+  char *user = out + (start - url), *p = user;
+  if (password) {
+    memcpy(p, start, user_size);
+    p += user_size;
+    if (length) {
+      *p++ = ':';
+      p = escape_bytes(p, value, value + length, userinfo_reserved);
+    }
+  } else {
+    p = escape_bytes(p, value, value + length, userinfo_reserved);
+    if (pass_size) {
+      memcpy(p, sep, pass_size + 1);
+      p += pass_size + 1;
+    }
+  }
+  if (p != user) {
+    *p++ = '@';
+  }
+  strcpy(p, host);
+  *result = out;
+  return 1;
 }
 
 /* The standalone parser has no document address. Resolve absolute network
@@ -111,13 +166,12 @@ static const char *network_url(HtmlParser *parser, const char *input) {
   memcpy(url, address, userinfo - address);
   char *out = url + (userinfo - address);
   if (host != userinfo) {
-    const char *reserved = "\"<>`{}^:;=@[]|";
     char *last = host - 1, *password = memchr(userinfo, ':', last - userinfo);
     char *before = out;
-    out = escape_bytes(out, userinfo, password ? password : last, reserved);
+    out = escape_bytes(out, userinfo, password ? password : last, userinfo_reserved);
     if (password && password + 1 < last) {
       *out++ = ':';
-      out = escape_bytes(out, password + 1, last, reserved);
+      out = escape_bytes(out, password + 1, last, userinfo_reserved);
     }
     if (out != before) {
       *out++ = '@';

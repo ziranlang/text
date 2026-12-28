@@ -2,6 +2,7 @@
 #include "../html/internal.h"
 #include <assert.h>
 #include <string.h>
+#include <stdlib.h>
 
 int main(void) {
   const char *tags[] = {"style", "ul", "li", "param", "ol", "script"};
@@ -39,6 +40,29 @@ int main(void) {
   assert(!strcmp(html_reflection_attribute(&frame, "longDesc", &boolean), "longdesc") &&
          !boolean);
   assert(!html_reflection_attribute(&div, "longDesc", &boolean));
+  frame.name = "frame";
+  assert(!strcmp(html_reflection_attribute(&frame, "src", &boolean), "src") &&
+         !boolean);
+  assert(!strcmp(html_reflected_property(&frame, "src").text, ""));
+  assert(!html_reflection_attribute(&div, "src", &boolean));
+  char *url = NULL;
+  const char raw[] = "u@:/?#\\\0\xc3\xa9";
+  assert(html_url_set_userinfo("https://a:b@example.org:8080/p?@#f", 0, raw,
+                               sizeof(raw) - 1, &url) == 1);
+  assert(!strcmp(url, "https://u%40%3A%2F%3F%23%5C%00%C3%A9:b@example.org:8080/p?@#f"));
+  free(url);
+  assert(html_url_set_userinfo("https://example.org/", 1, "a b", 3, &url) == 1);
+  assert(!strcmp(url, "https://:a%20b@example.org/"));
+  free(url);
+  assert(html_url_set_userinfo("https://:x@example.org/", 1, "", 0, &url) == 1);
+  assert(!strcmp(url, "https://example.org/"));
+  free(url);
+  assert(html_url_set_userinfo("https://u:p@example.org/", 1, "", 0, &url) == 1);
+  assert(!strcmp(url, "https://u@example.org/"));
+  free(url);
+  assert(!html_url_set_userinfo("file://host/name", 1, "x", 1, &url) && !url);
+  assert(!html_url_set_userinfo("about:blank", 0, "x", 1, &url) && !url);
+  assert(!html_url_set_userinfo("blob:https://example.org/x", 0, "x", 1, &url) && !url);
   HtmlNode marquee = {.type = HTML_ELEMENT, .name = "marquee"};
   assert(html_reflected_property(&marquee, "scrollDelay").number == 85);
   assert(html_reflected_property(&marquee, "scrollAmount").number == 6);

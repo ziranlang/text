@@ -65,6 +65,11 @@ ZIRAN_HTML_API HtmlDocument *html_parse_markup(const HtmlNode *context,
 ZIRAN_HTML_API void *html_allocate(HtmlParser *parser, size_t size);
 ZIRAN_HTML_API unsigned short html_windows_1252(unsigned char byte);
 ZIRAN_HTML_API char *html_url_normalize(const char *text);
+/* Change one field of a normalized URL. Returns 1 and an owned string on
+ * success, 0 for a URL without a suitable host, or -1 on allocation failure. */
+ZIRAN_HTML_API int html_url_set_userinfo(const char *url, int password,
+                                         const char *value, size_t length,
+                                         char **result);
 ZIRAN_HTML_API char *html_copy(HtmlParser *parser, const char *text, size_t length);
 ZIRAN_HTML_API int html_space(unsigned char byte);
 ZIRAN_HTML_API unsigned char html_ascii_lower(unsigned char byte);
