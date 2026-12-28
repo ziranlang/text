@@ -20,7 +20,8 @@ enum {
      choose Unicode or ASCII definitions of shorthand character classes. */
   ZX_REGEX_UTF8 = 32,
   ZX_REGEX_UNICODE_CLASSES = 64,
-  ZX_REGEX_SEPARATOR_SPACE = 128
+  ZX_REGEX_SEPARATOR_SPACE = 128,
+  ZX_REGEX_LOOKAROUND = 256
 };
 
 /* Options for a single search. Keep the compiled expression immutable. */
@@ -558,7 +559,7 @@ static inline ZxRegexFragment zx_regex_parse_atom(ZxRegexParser *rp) {
       if (rp->pos < rp->len && rp->pat[rp->pos] == ':') {
         rp->pos++;
         capturing = 0;
-      } else if (rp->pos < rp->len &&
+      } else if ((rp->prog->flags & ZX_REGEX_LOOKAROUND) && rp->pos < rp->len &&
                  (rp->pat[rp->pos] == '=' || rp->pat[rp->pos] == '!' ||
                   rp->pat[rp->pos] == '<')) {
         behind = rp->pat[rp->pos] == '<';

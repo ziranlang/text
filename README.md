@@ -94,9 +94,9 @@ start and end offsets of `-1`. A failed search with `match.error == ZX_REGEX_OK`
 means no match. Other errors indicate a resource limit or allocation failure.
 
 The engine supports alternation, classes, anchors, greedy and lazy repetition,
-named and numbered captures, single-digit numeric backreferences, positive
-and negative lookahead and fixed-width lookbehind. The default unit is one
-byte. `ZX_REGEX_UTF8` counts characters in matches and lookbehind widths
+named and numbered captures and single-digit numeric backreferences. Enable
+`ZX_REGEX_LOOKAROUND` for positive and negative lookahead and fixed-width
+lookbehind. The default unit is one byte. `ZX_REGEX_UTF8` counts characters in matches and lookbehind widths
 while retaining byte offsets for the caller. Combine it with
 `ZX_REGEX_UNICODE_CLASSES` to use Unicode word, digit and space classes.
 `ZX_REGEX_SEPARATOR_SPACE` also treats ASCII file, group, record and unit
