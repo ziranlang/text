@@ -2,18 +2,25 @@
 #define ZIRAN_TEXT_REGEX_H
 
 #include "ziran_text.h"
+#include "unicode.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* Byte-oriented regular expressions. The caller owns a compiled program and
-   can reuse it for independent searches, including inputs with embedded NULs. */
+/* Regular expressions over bytes or UTF-8 characters. The caller owns a compiled
+   program and can reuse it for independent searches, including inputs with embedded
+   NULs. */
 enum {
   ZX_REGEX_IGNORECASE = 1,
   ZX_REGEX_MULTILINE = 2,
   ZX_REGEX_DOTALL = 4,
   ZX_REGEX_VERBOSE = 8,
-  ZX_REGEX_WORD_EDGES = 16
+  ZX_REGEX_WORD_EDGES = 16,
+  /* Match whole UTF-8 characters but retain byte offsets. Callers can
+     choose Unicode or ASCII definitions of shorthand character classes. */
+  ZX_REGEX_UTF8 = 32,
+  ZX_REGEX_UNICODE_CLASSES = 64,
+  ZX_REGEX_SEPARATOR_SPACE = 128
 };
 
 /* Options for a single search. Keep the compiled expression immutable. */
@@ -41,7 +48,9 @@ typedef enum {
   ZX_REGEX_BAD_EXTENSION,
   ZX_REGEX_UNCLOSED_GROUP,
   ZX_REGEX_BAD_REPEAT,
-  ZX_REGEX_UNBALANCED_GROUP
+  ZX_REGEX_UNBALANCED_GROUP,
+  ZX_REGEX_VARIABLE_LOOKBEHIND,
+  ZX_REGEX_BAD_UTF8
 } ZxRegexError;
 
 #define ZX_REGEX_MAX_GROUPS 32
@@ -68,11 +77,20 @@ typedef enum {
   ZX_REGEX_OP_BACKREF,
   ZX_REGEX_OP_SPLIT,
   ZX_REGEX_OP_PROGRESS,
-  ZX_REGEX_OP_MATCH
+  ZX_REGEX_OP_MATCH,
+  ZX_REGEX_OP_ASSERT,
+  ZX_REGEX_OP_ASSERT_END
 } ZxRegexOp;
 
 typedef struct {
+  int low, high;
+} ZxRegexRange;
+
+typedef struct {
   uint32_t bitmap[8];
+  /* Non-ASCII ranges are only needed for explicit UTF-8 pattern classes. */
+  ZxRegexRange *ranges;
+  int count, escapes;
   int negated;
 } ZxRegexClass;
 
@@ -96,6 +114,7 @@ typedef struct {
   int group_entry[ZX_REGEX_MAX_GROUPS];
   int group_exit[ZX_REGEX_MAX_GROUPS];
   int group_repeat[ZX_REGEX_MAX_GROUPS];
+  int group_width[ZX_REGEX_MAX_GROUPS];
   char *group_names[ZX_REGEX_MAX_GROUPS];
   int flags;
   int entry;
@@ -122,16 +141,77 @@ static inline int zx_regex_is_digit_char(int c) {
   return c >= '0' && c <= '9';
 }
 
+/* Matches always store byte positions, including when the input contains
+   multi-byte characters. A truncated final character cannot match. */
+static inline int zx_regex_read(const char *s, size_t len, size_t *at, int flags) {
+  if (*at >= len) {
+    return -1;
+  }
+  if (!(flags & ZX_REGEX_UTF8) || (unsigned char)s[*at] < 128) {
+    return (unsigned char)s[(*at)++];
+  }
+  unsigned cp;
+  return zx_text_utf8_next((const unsigned char *)s, len, at, &cp) == ZX_TEXT_OK
+             ? (int)cp
+             : -1;
+}
+
+static inline int zx_regex_previous(const char *s, int pos, int flags) {
+  if (--pos >= 0 && (flags & ZX_REGEX_UTF8)) {
+    while (pos > 0 && ((unsigned char)s[pos] & 0xc0) == 0x80) {
+      --pos;
+    }
+  }
+  return pos;
+}
+
+static inline int zx_regex_word(int cp, int flags) {
+  return cp >= 128 && (flags & ZX_REGEX_UNICODE_CLASSES) ? zx_text_is_alnum(cp)
+                                                         : zx_regex_is_word_char(cp);
+}
+
+enum {
+  ZX_REGEX_DIGIT = 1,
+  ZX_REGEX_NON_DIGIT = 2,
+  ZX_REGEX_WORD = 4,
+  ZX_REGEX_NON_WORD = 8,
+  ZX_REGEX_SPACE = 16,
+  ZX_REGEX_NON_SPACE = 32
+};
+
 static inline void zx_regex_class_set(ZxRegexClass *c, int byte) {
   if (byte >= 0 && byte < 256) {
     c->bitmap[byte >> 5] |= (1u << (byte & 31));
   }
 }
 
-static inline int zx_regex_class_test(const ZxRegexClass *c, int byte, int icase) {
-  if (byte < 0 || byte >= 256) {
+static inline int zx_regex_class_test(const ZxRegexClass *c, int byte, int flags) {
+  if (byte < 0) {
     return 0;
   }
+  if ((flags & ZX_REGEX_UTF8) && byte >= 128) {
+    int unicode = flags & ZX_REGEX_UNICODE_CLASSES;
+    int mask = c->escapes, hit = 0;
+    if (mask & (ZX_REGEX_DIGIT | ZX_REGEX_NON_DIGIT)) {
+      hit |= mask & (unicode && zx_text_is_decimal(byte) ? ZX_REGEX_DIGIT
+                                                         : ZX_REGEX_NON_DIGIT);
+    }
+    if (mask & (ZX_REGEX_WORD | ZX_REGEX_NON_WORD)) {
+      hit |= mask & (zx_regex_word(byte, flags) ? ZX_REGEX_WORD : ZX_REGEX_NON_WORD);
+    }
+    if (mask & (ZX_REGEX_SPACE | ZX_REGEX_NON_SPACE)) {
+      hit |= mask &
+             (unicode && zx_text_is_space(byte) ? ZX_REGEX_SPACE : ZX_REGEX_NON_SPACE);
+    }
+    for (int i = 0; i < c->count && !hit; i++) {
+      hit = byte >= c->ranges[i].low && byte <= c->ranges[i].high;
+    }
+    return c->negated ? !hit : !!hit;
+  }
+  if (byte >= 256) {
+    return 0;
+  }
+  int icase = flags & ZX_REGEX_IGNORECASE;
   int hit = (int)((c->bitmap[byte >> 5] >> (byte & 31)) & 1u);
   if (!hit && icase) {
     int lo = zx_text_fold_ascii(byte);
@@ -142,7 +222,27 @@ static inline int zx_regex_class_test(const ZxRegexClass *c, int byte, int icase
   return c->negated ? !hit : hit;
 }
 
-static inline void zx_regex_class_escape(ZxRegexClass *c, int code) {
+static inline void zx_regex_class_escape(ZxRegexClass *c, int code, int flags) {
+  switch (code) {
+  case 'd':
+    c->escapes |= ZX_REGEX_DIGIT;
+    break;
+  case 'D':
+    c->escapes |= ZX_REGEX_NON_DIGIT;
+    break;
+  case 'w':
+    c->escapes |= ZX_REGEX_WORD;
+    break;
+  case 'W':
+    c->escapes |= ZX_REGEX_NON_WORD;
+    break;
+  case 's':
+    c->escapes |= ZX_REGEX_SPACE;
+    break;
+  case 'S':
+    c->escapes |= ZX_REGEX_NON_SPACE;
+    break;
+  }
   for (int b = 0; b < 256; b++) {
     int match = 0;
     if (code == 'd') {
@@ -153,10 +253,10 @@ static inline void zx_regex_class_escape(ZxRegexClass *c, int code) {
       match = zx_regex_is_word_char(b);
     } else if (code == 'W') {
       match = !zx_regex_is_word_char(b);
-    } else if (code == 's') {
-      match = zx_regex_is_space_char(b);
-    } else if (code == 'S') {
-      match = !zx_regex_is_space_char(b);
+    } else if (code == 's' || code == 'S') {
+      int space = zx_regex_is_space_char(b) ||
+                  ((flags & ZX_REGEX_SEPARATOR_SPACE) && b >= 28 && b <= 31);
+      match = code == 's' ? space : !space;
     }
     if (match) {
       zx_regex_class_set(c, b);
@@ -167,6 +267,8 @@ static inline void zx_regex_class_escape(ZxRegexClass *c, int code) {
 typedef struct {
   int start;
   int end;
+  /* Number of consumed characters, or -1 if it depends on the match. */
+  int width;
 } ZxRegexFragment;
 
 typedef struct {
@@ -186,7 +288,7 @@ static inline int zx_regex_fail_parse(ZxRegexParser *rp, ZxRegexError error) {
 static inline ZxRegexFragment zx_regex_fail_fragment(ZxRegexParser *rp,
                                                      ZxRegexError error) {
   rp->error = error;
-  return (ZxRegexFragment){-1, -1};
+  return (ZxRegexFragment){-1, -1, 0};
 }
 
 static inline int zx_regex_emit_node(ZxRegexParser *rp, ZxRegexOp op) {
@@ -225,7 +327,7 @@ static inline int zx_regex_parse_escape_char(ZxRegexParser *rp) {
   if (rp->pos >= rp->len) {
     return zx_regex_fail_parse(rp, ZX_REGEX_BAD_ESCAPE);
   }
-  unsigned char c = (unsigned char)rp->pat[rp->pos++];
+  int c = zx_regex_read(rp->pat, rp->len, &rp->pos, rp->prog->flags);
   switch (c) {
   case 'n':
     return '\n';
@@ -274,13 +376,11 @@ static inline int zx_regex_parse_class(ZxRegexParser *rp) {
   }
   int first = 1;
   while (rp->pos < rp->len) {
-    unsigned char ch = (unsigned char)rp->pat[rp->pos];
+    int ch = zx_regex_read(rp->pat, rp->len, &rp->pos, rp->prog->flags);
     if (ch == ']' && !first) {
-      rp->pos++;
       return idx;
     }
     first = 0;
-    rp->pos++;
     int val = ch;
     if (ch == '\\') {
       if (rp->pos >= rp->len) {
@@ -290,7 +390,7 @@ static inline int zx_regex_parse_class(ZxRegexParser *rp) {
       if (esc == 'd' || esc == 'D' || esc == 'w' || esc == 'W' || esc == 's' ||
           esc == 'S') {
         rp->pos++;
-        zx_regex_class_escape(c, esc);
+        zx_regex_class_escape(c, esc, rp->prog->flags);
         continue;
       }
       val = zx_regex_parse_escape_char(rp);
@@ -298,10 +398,11 @@ static inline int zx_regex_parse_class(ZxRegexParser *rp) {
         return -1;
       }
     }
+    int end = val;
     if (rp->pos + 1 < rp->len && rp->pat[rp->pos] == '-' &&
         rp->pat[rp->pos + 1] != ']') {
       rp->pos++;
-      int end = (unsigned char)rp->pat[rp->pos++];
+      end = zx_regex_read(rp->pat, rp->len, &rp->pos, rp->prog->flags);
       if (end == '\\') {
         end = zx_regex_parse_escape_char(rp);
         if (end < 0) {
@@ -311,11 +412,22 @@ static inline int zx_regex_parse_class(ZxRegexParser *rp) {
       if (end < val) {
         return zx_regex_fail_parse(rp, ZX_REGEX_BAD_RANGE);
       }
-      for (int b = val; b <= end; b++) {
-        zx_regex_class_set(c, b);
+    }
+    if ((rp->prog->flags & ZX_REGEX_UTF8) && end >= 128) {
+      if (c->count >= ZX_REGEX_MAX_NODES) {
+        return zx_regex_fail_parse(rp, ZX_REGEX_TOO_COMPLEX);
       }
-    } else {
-      zx_regex_class_set(c, val);
+      ZxRegexRange *ranges =
+          realloc(c->ranges, (size_t)(c->count + 1) * sizeof(*ranges));
+      if (!ranges) {
+        return zx_regex_fail_parse(rp, ZX_REGEX_NO_MEMORY);
+      }
+      c->ranges = ranges;
+      c->ranges[c->count++] = (ZxRegexRange){val, end};
+      end = 127;
+    }
+    for (int b = val; b <= end; b++) {
+      zx_regex_class_set(c, b);
     }
   }
   return zx_regex_fail_parse(rp, ZX_REGEX_UNCLOSED_CLASS);
@@ -342,32 +454,32 @@ static inline ZxRegexFragment zx_regex_parse_atom(ZxRegexParser *rp) {
   zx_regex_skip_verbose(rp);
   if (rp->pos >= rp->len) {
     int n = zx_regex_emit_node(rp, ZX_REGEX_OP_EMPTY);
-    return (ZxRegexFragment){n, n};
+    return (ZxRegexFragment){n, n, 0};
   }
-  unsigned char ch = (unsigned char)rp->pat[rp->pos++];
+  int ch = zx_regex_read(rp->pat, rp->len, &rp->pos, rp->prog->flags);
   if (ch == '.') {
     int n = zx_regex_emit_node(rp, ZX_REGEX_OP_ANY);
-    return (ZxRegexFragment){n, n};
+    return (ZxRegexFragment){n, n, 1};
   }
   if (ch == '^') {
     int n = zx_regex_emit_node(rp, ZX_REGEX_OP_ANCHOR_BOL);
-    return (ZxRegexFragment){n, n};
+    return (ZxRegexFragment){n, n, 0};
   }
   if (ch == '$') {
     int n = zx_regex_emit_node(rp, ZX_REGEX_OP_ANCHOR_EOL);
-    return (ZxRegexFragment){n, n};
+    return (ZxRegexFragment){n, n, 0};
   }
   if (ch == '[') {
     int cls = zx_regex_parse_class(rp);
     if (cls < 0) {
-      return (ZxRegexFragment){-1, -1};
+      return (ZxRegexFragment){-1, -1, 0};
     }
     int n = zx_regex_emit_node(rp, ZX_REGEX_OP_CLASS);
     if (n < 0) {
-      return (ZxRegexFragment){-1, -1};
+      return (ZxRegexFragment){-1, -1, 0};
     }
     rp->prog->nodes[n].cls_index = cls;
-    return (ZxRegexFragment){n, n};
+    return (ZxRegexFragment){n, n, 1};
   }
   if (ch == '\\') {
     if (rp->pos >= rp->len) {
@@ -378,27 +490,27 @@ static inline ZxRegexFragment zx_regex_parse_atom(ZxRegexParser *rp) {
       rp->pos++;
       int n = zx_regex_emit_node(rp, esc == '<' ? ZX_REGEX_OP_WORD_START
                                                 : ZX_REGEX_OP_WORD_END);
-      return (ZxRegexFragment){n, n};
+      return (ZxRegexFragment){n, n, 0};
     }
     if (esc == 'A') {
       rp->pos++;
       int n = zx_regex_emit_node(rp, ZX_REGEX_OP_ANCHOR_BOS);
-      return (ZxRegexFragment){n, n};
+      return (ZxRegexFragment){n, n, 0};
     }
     if (esc == 'Z') {
       rp->pos++;
       int n = zx_regex_emit_node(rp, ZX_REGEX_OP_ANCHOR_EOS);
-      return (ZxRegexFragment){n, n};
+      return (ZxRegexFragment){n, n, 0};
     }
     if (esc == 'b') {
       rp->pos++;
       int n = zx_regex_emit_node(rp, ZX_REGEX_OP_WORD_BOUNDARY);
-      return (ZxRegexFragment){n, n};
+      return (ZxRegexFragment){n, n, 0};
     }
     if (esc == 'B') {
       rp->pos++;
       int n = zx_regex_emit_node(rp, ZX_REGEX_OP_NON_WORD_BOUNDARY);
-      return (ZxRegexFragment){n, n};
+      return (ZxRegexFragment){n, n, 0};
     }
     if (esc == 'd' || esc == 'D' || esc == 'w' || esc == 'W' || esc == 's' ||
         esc == 'S') {
@@ -408,42 +520,54 @@ static inline ZxRegexFragment zx_regex_parse_atom(ZxRegexParser *rp) {
       }
       int idx = rp->prog->class_count++;
       memset(&rp->prog->classes[idx], 0, sizeof(ZxRegexClass));
-      zx_regex_class_escape(&rp->prog->classes[idx], esc);
+      zx_regex_class_escape(&rp->prog->classes[idx], esc, rp->prog->flags);
       int n = zx_regex_emit_node(rp, ZX_REGEX_OP_CLASS);
       if (n < 0) {
-        return (ZxRegexFragment){-1, -1};
+        return (ZxRegexFragment){-1, -1, 0};
       }
       rp->prog->nodes[n].cls_index = idx;
-      return (ZxRegexFragment){n, n};
+      return (ZxRegexFragment){n, n, 1};
     }
     if (esc >= '1' && esc <= '9') {
       rp->pos++;
       int n = zx_regex_emit_node(rp, ZX_REGEX_OP_BACKREF);
       if (n < 0) {
-        return (ZxRegexFragment){-1, -1};
+        return (ZxRegexFragment){-1, -1, 0};
       }
-      rp->prog->nodes[n].group = esc - '0';
-      return (ZxRegexFragment){n, n};
+      int g = esc - '0';
+      rp->prog->nodes[n].group = g;
+      int width = rp->prog->group_exit[g] ? rp->prog->group_width[g] : -1;
+      return (ZxRegexFragment){n, n, width};
     }
     int lit = zx_regex_parse_escape_char(rp);
     if (lit < 0) {
-      return (ZxRegexFragment){-1, -1};
+      return (ZxRegexFragment){-1, -1, 0};
     }
     int n = zx_regex_emit_node(rp, ZX_REGEX_OP_LITERAL);
     if (n < 0) {
-      return (ZxRegexFragment){-1, -1};
+      return (ZxRegexFragment){-1, -1, 0};
     }
     rp->prog->nodes[n].ch = lit;
-    return (ZxRegexFragment){n, n};
+    return (ZxRegexFragment){n, n, 1};
   }
   if (ch == '(') {
-    int capturing = 1;
+    int capturing = 1, assertion = 0, behind = 0;
     int grp = 0;
     if (rp->pos < rp->len && rp->pat[rp->pos] == '?') {
       rp->pos++;
       if (rp->pos < rp->len && rp->pat[rp->pos] == ':') {
         rp->pos++;
         capturing = 0;
+      } else if (rp->pos < rp->len &&
+                 (rp->pat[rp->pos] == '=' || rp->pat[rp->pos] == '!' ||
+                  rp->pat[rp->pos] == '<')) {
+        behind = rp->pat[rp->pos] == '<';
+        rp->pos += behind;
+        if (rp->pos == rp->len ||
+            (rp->pat[rp->pos] != '=' && rp->pat[rp->pos] != '!')) {
+          return zx_regex_fail_fragment(rp, ZX_REGEX_BAD_EXTENSION);
+        }
+        assertion = rp->pat[rp->pos++] == '=' ? 1 : -1;
       } else if (rp->pos + 1 < rp->len && rp->pat[rp->pos] == 'P' &&
                  rp->pat[rp->pos + 1] == '<') {
         rp->pos += 2;
@@ -474,7 +598,7 @@ static inline ZxRegexFragment zx_regex_parse_atom(ZxRegexParser *rp) {
           rp->pos++;
         }
         int n = zx_regex_emit_node(rp, ZX_REGEX_OP_EMPTY);
-        return (ZxRegexFragment){n, n};
+        return (ZxRegexFragment){n, n, 0};
       } else {
         return zx_regex_fail_fragment(rp, ZX_REGEX_BAD_EXTENSION);
       }
@@ -498,16 +622,32 @@ static inline ZxRegexFragment zx_regex_parse_atom(ZxRegexParser *rp) {
       return zx_regex_fail_fragment(rp, ZX_REGEX_UNCLOSED_GROUP);
     }
     rp->pos++;
+    if (assertion) {
+      if (behind && inner.width < 0) {
+        return zx_regex_fail_fragment(rp, ZX_REGEX_VARIABLE_LOOKBEHIND);
+      }
+      int enter = zx_regex_emit_node(rp, ZX_REGEX_OP_ASSERT);
+      int leave = zx_regex_emit_node(rp, ZX_REGEX_OP_ASSERT_END);
+      if (enter < 0 || leave < 0) {
+        return (ZxRegexFragment){-1, -1, 0};
+      }
+      ZxRegexNode *check = &rp->prog->nodes[enter];
+      check->out1 = inner.start;
+      check->ch = behind ? inner.width : 0;
+      check->group = assertion;
+      rp->prog->nodes[inner.end].out = leave;
+      return (ZxRegexFragment){enter, enter, 0};
+    }
     if (!capturing) {
       return inner;
     }
     int gs = zx_regex_emit_node(rp, ZX_REGEX_OP_GROUP_START);
     if (gs < 0) {
-      return (ZxRegexFragment){-1, -1};
+      return (ZxRegexFragment){-1, -1, 0};
     }
     int ge = zx_regex_emit_node(rp, ZX_REGEX_OP_GROUP_END);
     if (ge < 0) {
-      return (ZxRegexFragment){-1, -1};
+      return (ZxRegexFragment){-1, -1, 0};
     }
     rp->prog->group_limit[grp] = rp->prog->group_count;
     rp->prog->group_entry[grp] = gs;
@@ -516,14 +656,15 @@ static inline ZxRegexFragment zx_regex_parse_atom(ZxRegexParser *rp) {
     rp->prog->nodes[ge].group = grp;
     rp->prog->nodes[gs].out = inner.start;
     rp->prog->nodes[inner.end].out = ge;
-    return (ZxRegexFragment){gs, ge};
+    rp->prog->group_width[grp] = inner.width;
+    return (ZxRegexFragment){gs, ge, inner.width};
   }
   int n = zx_regex_emit_node(rp, ZX_REGEX_OP_LITERAL);
   if (n < 0) {
-    return (ZxRegexFragment){-1, -1};
+    return (ZxRegexFragment){-1, -1, 0};
   }
   rp->prog->nodes[n].ch = ch;
-  return (ZxRegexFragment){n, n};
+  return (ZxRegexFragment){n, n, 1};
 }
 
 /* An atom occupies a contiguous node range, even for nested alternatives.
@@ -547,7 +688,7 @@ zx_regex_copy_atom(ZxRegexParser *rp, ZxRegexFragment atom, int first, int count
       node->out1 += offset;
     }
   }
-  return (ZxRegexFragment){atom.start + offset, atom.end + offset};
+  return (ZxRegexFragment){atom.start + offset, atom.end + offset, atom.width};
 }
 
 /* A missing or incomplete count is a literal brace. */
@@ -604,7 +745,7 @@ static inline ZxRegexFragment zx_regex_parse_piece(ZxRegexParser *rp) {
   }
   if (max == 0) {
     int empty = zx_regex_emit_node(rp, ZX_REGEX_OP_EMPTY);
-    return (ZxRegexFragment){empty, empty};
+    return (ZxRegexFragment){empty, empty, 0};
   }
   ZxRegexFragment last = atom;
   int start = atom.start;
@@ -617,24 +758,28 @@ static inline ZxRegexFragment zx_regex_parse_piece(ZxRegexParser *rp) {
     last = copy;
   }
   if (min == max) {
-    return (ZxRegexFragment){start, last.end};
+    return (ZxRegexFragment){start, last.end,
+                             atom.width < 0 ||
+                                     (atom.width && min > INT_MAX / atom.width)
+                                 ? -1
+                                 : min * atom.width};
   }
   int end = zx_regex_emit_node(rp, ZX_REGEX_OP_EMPTY);
   if (end < 0) {
-    return (ZxRegexFragment){-1, -1};
+    return (ZxRegexFragment){-1, -1, 0};
   }
   if (max < 0) {
     /* Loop through the final required copy, or enter at the choice for '*'. */
     int split = zx_regex_emit_node(rp, ZX_REGEX_OP_SPLIT);
     int guard = zx_regex_emit_node(rp, ZX_REGEX_OP_PROGRESS);
     if (split < 0 || guard < 0) {
-      return (ZxRegexFragment){-1, -1};
+      return (ZxRegexFragment){-1, -1, 0};
     }
     p->nodes[split].out = lazy ? end : guard;
     p->nodes[split].out1 = lazy ? guard : end;
     p->nodes[guard].out = last.start;
     p->nodes[last.end].out = split;
-    return (ZxRegexFragment){min ? start : split, end};
+    return (ZxRegexFragment){min ? start : split, end, atom.width ? -1 : 0};
   }
   /* Optional copies share the same exit. */
   for (int i = min; i < max; i++) {
@@ -644,7 +789,7 @@ static inline ZxRegexFragment zx_regex_parse_piece(ZxRegexParser *rp) {
     }
     int split = zx_regex_emit_node(rp, ZX_REGEX_OP_SPLIT);
     if (split < 0) {
-      return (ZxRegexFragment){-1, -1};
+      return (ZxRegexFragment){-1, -1, 0};
     }
     p->nodes[split].out = lazy ? end : next.start;
     p->nodes[split].out1 = lazy ? next.start : end;
@@ -656,15 +801,15 @@ static inline ZxRegexFragment zx_regex_parse_piece(ZxRegexParser *rp) {
     last = next;
   }
   p->nodes[last.end].out = end;
-  return (ZxRegexFragment){start, end};
+  return (ZxRegexFragment){start, end, atom.width ? -1 : 0};
 }
 
 static inline ZxRegexFragment zx_regex_parse_seq(ZxRegexParser *rp) {
   int head = zx_regex_emit_node(rp, ZX_REGEX_OP_EMPTY);
   if (head < 0) {
-    return (ZxRegexFragment){-1, -1};
+    return (ZxRegexFragment){-1, -1, 0};
   }
-  int tail = head;
+  int tail = head, width = 0;
   while (rp->pos < rp->len) {
     zx_regex_skip_verbose(rp);
     if (rp->pos >= rp->len) {
@@ -680,8 +825,11 @@ static inline ZxRegexFragment zx_regex_parse_seq(ZxRegexParser *rp) {
     }
     rp->prog->nodes[tail].out = piece.start;
     tail = piece.end;
+    width = width < 0 || piece.width < 0 || piece.width > INT_MAX - width
+                ? -1
+                : width + piece.width;
   }
-  return (ZxRegexFragment){head, tail};
+  return (ZxRegexFragment){head, tail, width};
 }
 
 static inline ZxRegexFragment zx_regex_parse_alt(ZxRegexParser *rp) {
@@ -695,18 +843,21 @@ static inline ZxRegexFragment zx_regex_parse_alt(ZxRegexParser *rp) {
   }
   int end = zx_regex_emit_node(rp, ZX_REGEX_OP_EMPTY);
   if (end < 0) {
-    return (ZxRegexFragment){-1, -1};
+    return (ZxRegexFragment){-1, -1, 0};
   }
   int cur = zx_regex_emit_node(rp, ZX_REGEX_OP_SPLIT);
   if (cur < 0) {
-    return (ZxRegexFragment){-1, -1};
+    return (ZxRegexFragment){-1, -1, 0};
   }
-  int first = cur;
+  int first = cur, width = left.width;
   rp->prog->nodes[cur].out = left.start;
   rp->prog->nodes[left.end].out = end;
   while (rp->pos < rp->len && rp->pat[rp->pos] == '|') {
     rp->pos++;
     ZxRegexFragment branch = zx_regex_parse_seq(rp);
+    if (branch.width != width) {
+      width = -1;
+    }
     if (branch.start < 0) {
       return branch;
     }
@@ -714,7 +865,7 @@ static inline ZxRegexFragment zx_regex_parse_alt(ZxRegexParser *rp) {
     if (rp->pos < rp->len && rp->pat[rp->pos] == '|') {
       int next_split = zx_regex_emit_node(rp, ZX_REGEX_OP_SPLIT);
       if (next_split < 0) {
-        return (ZxRegexFragment){-1, -1};
+        return (ZxRegexFragment){-1, -1, 0};
       }
       rp->prog->nodes[cur].out1 = next_split;
       rp->prog->nodes[next_split].out = branch.start;
@@ -725,13 +876,16 @@ static inline ZxRegexFragment zx_regex_parse_alt(ZxRegexParser *rp) {
       rp->prog->nodes[branch.end].out = end;
     }
   }
-  return (ZxRegexFragment){first, end};
+  return (ZxRegexFragment){first, end, width};
 }
 
 static inline void zx_regex_free(ZxRegex *p) {
   if (p) {
     for (int i = 0; i < ZX_REGEX_MAX_GROUPS; i++) {
       free(p->group_names[i]);
+    }
+    for (int i = 0; i < p->class_count; i++) {
+      free(p->classes[i].ranges);
     }
     free(p);
   }
@@ -741,6 +895,12 @@ static inline void zx_regex_free(ZxRegex *p) {
    returning, including names allocated by nested capture groups. */
 static inline ZxRegex *zx_regex_compile(const char *pat, size_t len, int flags,
                                         ZxRegexError *error) {
+  if ((flags & ZX_REGEX_UTF8) && !zx_text_utf8_valid((const unsigned char *)pat, len)) {
+    if (error) {
+      *error = ZX_REGEX_BAD_UTF8;
+    }
+    return NULL;
+  }
   ZxRegex *p = calloc(1, sizeof(ZxRegex));
   if (!p) {
     if (error) {
@@ -778,6 +938,7 @@ typedef struct {
 typedef struct {
   ZxRegexFrame *frames;
   int count, capacity;
+  int assertion;
 } ZxRegexStack;
 
 static inline int zx_regex_push(ZxRegexStack *stack, int node, int pos, int saved,
@@ -800,6 +961,15 @@ static inline int zx_regex_backtrack(const ZxRegex *p, ZxRegexStack *stack,
   while (stack->count) {
     ZxRegexFrame f = stack->frames[--stack->count];
     const ZxRegexNode *n = &p->nodes[f.node];
+    if (n->op == ZX_REGEX_OP_ASSERT) {
+      /* The inner expression ran out of alternatives. Only a negative
+         assertion succeeds on this path. */
+      stack->assertion = f.saved;
+      *pos = f.pos;
+      if (n->group < 0) {
+        return n->out;
+      }
+    }
     if (n->op == ZX_REGEX_OP_SPLIT) {
       *pos = f.pos;
       return n->out1;
@@ -827,8 +997,9 @@ static inline int zx_regex_reentered(const ZxRegexStack *stack, int node, int po
 }
 
 static inline int zx_regex_equal(int a, int b, int flags) {
-  return (flags & ZX_REGEX_IGNORECASE) ? zx_text_fold_ascii(a) == zx_text_fold_ascii(b)
-                                       : a == b;
+  return (flags & ZX_REGEX_IGNORECASE) && a < 128 && b < 128
+             ? zx_text_fold_ascii(a) == zx_text_fold_ascii(b)
+             : a == b;
 }
 
 /* At the earliest starting byte prefer the longest complete span. When two
@@ -867,6 +1038,7 @@ static inline int zx_regex_execute_range(const ZxRegex *p, const char *str, int 
   int found = 0;
   ZxRegexMatch best;
   stack->count = 0;
+  stack->assertion = -1;
   while (node >= 0) {
     if (++st->steps > ZX_REGEX_MAX_STEPS) {
       st->error = ZX_REGEX_STEP_LIMIT;
@@ -891,19 +1063,24 @@ static inline int zx_regex_execute_range(const ZxRegex *p, const char *str, int 
     case ZX_REGEX_OP_EMPTY:
       break;
     case ZX_REGEX_OP_LITERAL:
-      ok = pos < limit && zx_regex_equal((unsigned char)str[pos], n->ch, p->flags);
-      pos += ok;
-      break;
     case ZX_REGEX_OP_ANY:
-      ok = pos < limit && ((p->flags & ZX_REGEX_DOTALL) || str[pos] != '\n');
-      pos += ok;
+    case ZX_REGEX_OP_CLASS: {
+      size_t next = (size_t)pos;
+      int ch = zx_regex_read(str, limit, &next, p->flags);
+      if (ch < 0) {
+        ok = 0;
+      } else if (n->op == ZX_REGEX_OP_LITERAL) {
+        ok = zx_regex_equal(ch, n->ch, p->flags);
+      } else if (n->op == ZX_REGEX_OP_ANY) {
+        ok = (p->flags & ZX_REGEX_DOTALL) || ch != '\n';
+      } else {
+        ok = zx_regex_class_test(&p->classes[n->cls_index], ch, p->flags);
+      }
+      if (ok) {
+        pos = (int)next;
+      }
       break;
-    case ZX_REGEX_OP_CLASS:
-      ok = pos < limit &&
-           zx_regex_class_test(&p->classes[n->cls_index], (unsigned char)str[pos],
-                               p->flags & ZX_REGEX_IGNORECASE);
-      pos += ok;
-      break;
+    }
     case ZX_REGEX_OP_ANCHOR_BOL:
       ok = pos == 0 ? !(options & ZX_REGEX_NOTBOL)
                     : (p->flags & ZX_REGEX_MULTILINE) && str[pos - 1] == '\n';
@@ -924,13 +1101,55 @@ static inline int zx_regex_execute_range(const ZxRegex *p, const char *str, int 
     case ZX_REGEX_OP_WORD_END:
     case ZX_REGEX_OP_WORD_BOUNDARY:
     case ZX_REGEX_OP_NON_WORD_BOUNDARY: {
-      int left = pos > 0 && zx_regex_is_word_char((unsigned char)str[pos - 1]);
-      int right = pos < len && zx_regex_is_word_char((unsigned char)str[pos]);
+      size_t a = (size_t)zx_regex_previous(str, pos, p->flags), b = (size_t)pos;
+      int left =
+          pos > 0 && zx_regex_word(zx_regex_read(str, len, &a, p->flags), p->flags);
+      int right =
+          pos < len && zx_regex_word(zx_regex_read(str, len, &b, p->flags), p->flags);
       if (n->op == ZX_REGEX_OP_WORD_START || n->op == ZX_REGEX_OP_WORD_END) {
         ok = left != right && right == (n->op == ZX_REGEX_OP_WORD_START);
       } else {
         ok = (left != right) == (n->op == ZX_REGEX_OP_WORD_BOUNDARY);
       }
+      break;
+    }
+    case ZX_REGEX_OP_ASSERT: {
+      int start = pos;
+      for (int k = 0; k < n->ch && start >= 0; k++) {
+        start = zx_regex_previous(str, start, p->flags);
+      }
+      if (start < 0) {
+        ok = n->group < 0;
+        break;
+      }
+      if (!zx_regex_push(stack, node, pos, stack->assertion, st->last)) {
+        st->error = ZX_REGEX_NO_MEMORY;
+        return 0;
+      }
+      stack->assertion = stack->count - 1;
+      node = n->out1;
+      pos = start;
+      continue;
+    }
+    case ZX_REGEX_OP_ASSERT_END: {
+      /* An assertion is atomic. Keep capture undo records so failure in a
+         later term can unwind them, but discard all inner choices. */
+      int marker = stack->assertion;
+      ZxRegexFrame begin = stack->frames[marker];
+      stack->assertion = begin.saved;
+      pos = begin.pos;
+      int write = marker;
+      for (int j = marker + 1; j < stack->count; j++) {
+        ZxRegexFrame frame = stack->frames[j];
+        ZxRegexOp op = p->nodes[frame.node].op;
+        if (op == ZX_REGEX_OP_GROUP_START || op == ZX_REGEX_OP_GROUP_END) {
+          frame.pos = pos;
+          stack->frames[write++] = frame;
+        }
+      }
+      stack->count = write;
+      n = &p->nodes[begin.node];
+      ok = n->group > 0;
       break;
     }
     case ZX_REGEX_OP_BACKREF: {
@@ -1058,6 +1277,10 @@ static inline int zx_regex_search_options(const ZxRegex *p, const char *str, siz
   size_t max_start = anchored ? start_pos : len;
   int found = 0;
   for (size_t pos = start_pos; pos <= max_start; pos++) {
+    if ((p->flags & ZX_REGEX_UTF8) && pos < len &&
+        ((unsigned char)str[pos] & 0xc0) == 0x80) {
+      continue;
+    }
     for (int i = 0; i <= p->group_count; i++) {
       st->iterations[i] = 0;
       st->start[i] = -1;

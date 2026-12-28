@@ -94,8 +94,14 @@ start and end offsets of `-1`. A failed search with `match.error == ZX_REGEX_OK`
 means no match. Other errors indicate a resource limit or allocation failure.
 
 The engine supports alternation, classes, anchors, greedy and lazy repetition,
-named and numbered captures and single-digit numeric backreferences. Word,
-digit and space classes and case folding use ASCII. Compile flags are
+named and numbered captures, single-digit numeric backreferences, positive
+and negative lookahead and fixed-width lookbehind. The default unit is one
+byte. `ZX_REGEX_UTF8` counts characters in matches and lookbehind widths
+while retaining byte offsets for the caller. Combine it with
+`ZX_REGEX_UNICODE_CLASSES` to use Unicode word, digit and space classes.
+`ZX_REGEX_SEPARATOR_SPACE` also treats ASCII file, group, record and unit
+separators as whitespace. The default classes and case folding use ASCII.
+Other compile flags are
 `ZX_REGEX_IGNORECASE`, `ZX_REGEX_MULTILINE`, `ZX_REGEX_DOTALL` and
 `ZX_REGEX_VERBOSE`. Add `ZX_REGEX_WORD_EDGES` to recognize `\<` and `\>`
 as the start and end of a word.

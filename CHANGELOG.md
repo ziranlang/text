@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- Regular expressions support lookahead, fixed-width lookbehind and UTF-8 character matching.
 - Convert UTF-8 and UTF-32 buffers with explicit lengths and strict scalar validation.
 - Unicode 17 normalization, case folding, text boundaries and bidirectional paragraph order are available in C99.
 - CommonMark and GFM replace embedded NULs with U+FFFD before parsing.
@@ -49,7 +50,6 @@
 - Count Hangul Jamo Extended-B vowels and finals as joining, visible format
   characters as one cell and a lone skin tone as a wide swatch.
 - Publish all seven entries directly from C and generate editor declarations.
-
 - Add the portable `marked` entry for C, TypeScript and Lua, including Markdown parsing, token inspection and extensions.
 
 - Keep completed Markdown spans styled when a paragraph exceeds the inline delimiter buffer.
