@@ -288,9 +288,9 @@ of UTF-16 units needed, or -1 when there is no decomposition. Check the
 `UErrorCode` after each operation, including when sizing a buffer.
 
 Run `sh tests/icu_break.sh` and `sh tests/icu_norm.sh` to compare boundaries,
-properties, decomposition and Xcode file matching with native ICU. Run
-`sh tests/icu.sh` in the Projects checkout with native ICU development
-headers and `TMPDIR` set. The test compares native ICU with saved ZX images
+properties and decomposition with native ICU. Both require ICU development
+headers and `TMPDIR` set. Run `sh tests/icu.sh` in the Projects checkout.
+The test compares native ICU with saved ZX images
 for the API, the complete Xcode rollout `search.c`, and the file-search
 `engine.c` UTF-8 validator extracted at test time. The probes use mappings
 shared by ICU 76 and Unicode 17.

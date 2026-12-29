@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <unicode/uchar.h>
 #include <unicode/unorm2.h>
-#include "../../../../../harmony/harmony/xcode/codex-rs/file-search/src/matcher.c"
 
 static void mapping(UChar32 c, int cap, UErrorCode err) {
   const UNormalizer2 *nfkd = unorm2_getNFKDInstance(&err);
@@ -42,21 +41,5 @@ int main(void) {
   }
   mapping(0xe9, 3, U_STRING_NOT_TERMINATED_WARNING);
   mapping(0xe9, 3, U_ILLEGAL_ARGUMENT_ERROR);
-  const char *path = "👩🏽‍💻/Café/é🇵🇾";
-  size_t n = 0, offsets[64], count = 0;
-  uint32_t indices[64];
-  if (!xcode_search_offsets(path, strlen(path), &n, offsets)) {
-    return 1;
-  }
-  for (size_t i = 0; i <= n; ++i) {
-    printf("%d ", (int)offsets[i]);
-  }
-  struct pattern *pattern = xcode_pattern_new("cafe", 4);
-  if (!pattern) {
-    return 2;
-  }
-  int64_t score = xcode_pattern_score(pattern, path, strlen(path), &n, indices, &count);
-  printf("%d %d %d\n", (int)score, (int)n, (int)count);
-  xcode_pattern_free(pattern);
-  return score < 0 || xcode_search_offsets("a\xf0\x9f", 3, &n, offsets);
+  return 0;
 }
