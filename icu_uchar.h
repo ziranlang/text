@@ -1,10 +1,9 @@
 #ifndef ZX_TEXT_ICU_UCHAR_H
 #define ZX_TEXT_ICU_UCHAR_H
-#include "icu_utf8.h"
+#include "icu_types.h"
 #include "standards.h"
 #include "unicode.h"
 
-typedef int8_t UBool;
 #define U_FOLD_CASE_DEFAULT 0
 #define U_FOLD_CASE_EXCLUDE_SPECIAL_I 1
 
