@@ -1,6 +1,6 @@
 # Changelog
 ## Unreleased
-- C99 search code can use ICU UTF-8 iteration, simple case folding and Unicode whitespace checks.
+- C99 search code can use ICU UTF-8 iteration, grapheme boundaries, NFKD decomposition, case folding and character properties.
 - `charset.h` streams text to and from 44 legacy character sets, including Big5, GB18030, Shift_JIS and EUC.
 - Regular expressions support lookahead, fixed-width lookbehind and UTF-8 character matching.
 - Convert UTF-8 and UTF-32 buffers with explicit lengths and strict scalar validation.

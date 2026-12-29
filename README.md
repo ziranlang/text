@@ -270,7 +270,26 @@ Unicode 17 simple mappings in `standards.h`, so ẞ matches ß and ß stays one
 scalar. `unicode.h` supplies the White_Space ranges, including NBSP and
 excluding U+200B. These headers require no ICU library at runtime.
 
-Run `sh tests/icu.sh` in the Projects checkout with native ICU development
+Use `u_isULowercase`, `u_isUUppercase` and `u_isUAlphabetic` for Unicode
+properties. `u_isalnum` checks letter and decimal digit categories. To include
+all numeric categories, test `U_GET_GC_MASK(c) & U_GC_N_MASK`.
+
+`<unicode/ubrk.h>` supports `UBRK_CHARACTER` with the default Unicode 17
+extended grapheme rules. It does not apply locale tailoring. `ubrk_open`
+accepts UTF-16 and reports code unit offsets. For byte offsets, initialize a
+`UText` with `UTEXT_INITIALIZER`, open it with `utext_openUTF8`, then call
+`ubrk_setUText`. The wrapper borrows the bytes. The iterator computes the
+boundaries when the text is set. Use `ubrk_first`, `ubrk_current` and
+`ubrk_next` to navigate them. Close both the iterator and the wrapper.
+
+`<unicode/unorm2.h>` provides `unorm2_getNFKDInstance` and
+`unorm2_getDecomposition` for a single scalar. The latter returns the number
+of UTF-16 units needed, or -1 when there is no decomposition. Check the
+`UErrorCode` after each operation, including when sizing a buffer.
+
+Run `sh tests/icu_break.sh` and `sh tests/icu_norm.sh` to compare boundaries,
+properties, decomposition and Xcode file matching with native ICU. Run
+`sh tests/icu.sh` in the Projects checkout with native ICU development
 headers and `TMPDIR` set. The test compares native ICU with saved ZX images
 for the API, the complete Xcode rollout `search.c`, and the file-search
 `engine.c` UTF-8 validator extracted at test time. The probes use mappings
