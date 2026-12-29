@@ -255,3 +255,23 @@ Import `ziran/text/standards.c` from ZX. `transform(text, mode)` takes
 `visualOrder(text, direction)` takes -1 for automatic, 0 for LTR or 1 for RTL.
 Both return zero-based scalar offsets. Lone surrogates become U+FFFD.
 See `examples/core/unicode` in the SDK for six runnable frontends.
+
+### ICU search compatibility in C99
+
+`<unicode/utf8.h>` provides `UChar32`, `U_SENTINEL`, `U8_IS_TRAIL`, `U8_NEXT`
+and `U8_NEXT_UNSAFE`. Start at an accessible byte. `U8_NEXT` accepts a byte
+limit or a negative length for NUL-terminated input. It uses the strict
+`ziran_text.h` decoder and advances past the maximal malformed subpart on
+error, returning `U_SENTINEL`. Use the unsafe form only after validation.
+
+`<unicode/uchar.h>` provides `u_foldCase` with `U_FOLD_CASE_DEFAULT` or
+`U_FOLD_CASE_EXCLUDE_SPECIAL_I`, and `u_isUWhiteSpace`. Folding uses the
+Unicode 17 simple mappings in `standards.h`, so ẞ matches ß and ß stays one
+scalar. `unicode.h` supplies the White_Space ranges, including NBSP and
+excluding U+200B. These headers require no ICU library at runtime.
+
+Run `sh tests/icu.sh` in the Projects checkout with native ICU development
+headers and `TMPDIR` set. The test compares native ICU with saved ZX images
+for the API, the complete Xcode rollout `search.c`, and the file-search
+`engine.c` UTF-8 validator extracted at test time. The probes use mappings
+shared by ICU 76 and Unicode 17.
