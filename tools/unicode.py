@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate unicode.h from Unicode 15.1.0 UCD data files (no network access)."""
+"""Regenerate unicode.h and wide_data.h from Unicode 15.1.0 UCD data files (no network access)."""
 import hashlib
 from pathlib import Path
 import sys
@@ -43,6 +43,7 @@ def main():
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected[path.name]:
             raise SystemExit(f"Expected the pinned Unicode 15.1.0 {path.name}")
     alnum, symbol, combining, formats, decimal = set(), set(), set(), set(), set()
+    printable, lower_case, upper_case, upper = set(), set(), set(), []
     start = None
     for line in data.read_text().splitlines():
         fields = line.split(";")
@@ -52,6 +53,18 @@ def main():
             continue
         points = range(start if start is not None else point, point + 1)
         start = None
+        if fields[2] not in ("Cc", "Cs", "Zl", "Zp"):
+            printable.update(points)
+        # POSIX also classifies points by their simple case conversions.
+        if fields[13]:
+            upper_case.add(point)
+        if fields[12]:
+            lower_case.add(point)
+            delta = int(fields[12], 16) - point
+            if upper and upper[-1][1] + 1 == point and upper[-1][2] == delta:
+                upper[-1][1] = point
+            else:
+                upper.append([point, point, delta])
         if fields[2][0] in "LN":
             alnum.update(points)
         elif fields[2][0] in "PS":
@@ -87,6 +100,21 @@ def main():
         text += f" * {name} SHA256: {digest}\n"
     text += " * Data transformed into sorted, inclusive ranges; see UNICODE-LICENSE.txt.\n */\n"
     text += "/* " + license_text.replace("\n", "\n * ").rstrip(" * ") + "\n */\n"
+    wide = text + "#ifndef ZIRAN_TEXT_WIDE_DATA_H\n#define ZIRAN_TEXT_WIDE_DATA_H\n#include \"unicode.h\"\n"
+    for name, points in {
+        "alphabetic": property_points(derived, {"Alphabetic"}),
+        "lowercase": property_points(derived, {"Lowercase"}) | lower_case,
+        "uppercase": property_points(derived, {"Uppercase"}) | upper_case,
+        "printable": printable,
+    }.items():
+        table = f"zx_text_unicode_{name}"
+        wide += f"static const ZxTextUnicodeRange {table}[] = {{\n"
+        wide += "".join(f"  {{0x{a:x}, 0x{b:x}}},\n" for a, b in ranges(points))
+        wide += f"}};\nstatic inline int zx_text_is_{name}(uint32_t c) {{\n"
+        wide += f"  return zx_text_unicode_contains(c, {table}, sizeof {table} / sizeof *{table});\n}}\n"
+    wide += "static const struct { uint32_t first, last; int32_t delta; } zx_text_upper_map[] = {\n"
+    wide += "".join(f"  {{0x{a:x}, 0x{b:x}, {d}}},\n" for a, b, d in upper)
+    (root / "wide_data.h").write_text(wide + "};\n#endif\n")
     text += "#ifndef ZIRAN_TEXT_UNICODE_H\n#define ZIRAN_TEXT_UNICODE_H\n\n#include <stddef.h>\n#include <stdint.h>\n\n"
     text += "typedef struct { uint32_t first, last; } ZxTextUnicodeRange;\n\n"
     for name, points in tables.items():
