@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- `charset.h` streams text to and from 44 legacy character sets, including Big5, GB18030, Shift_JIS and EUC.
 - Regular expressions support lookahead, fixed-width lookbehind and UTF-8 character matching.
 - Convert UTF-8 and UTF-32 buffers with explicit lengths and strict scalar validation.
 - Unicode 17 normalization, case folding, text boundaries and bidirectional paragraph order are available in C99.

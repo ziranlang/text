@@ -73,6 +73,8 @@
       "paragraph.h",
       "cells.h",
       "encoding.h",
+      "charset.h",
+      "charset_data.h",
       "MARKED-LICENSE.txt",
       "UNICODE-LICENSE.txt",
       "html/document.c",

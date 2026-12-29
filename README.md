@@ -67,6 +67,37 @@ It reads the local copies of
 [DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt) and
 [emoji-data.txt](https://www.unicode.org/Public/15.1.0/ucd/emoji/emoji-data.txt).
 
+## Legacy character sets in C99
+
+`charset.h` converts a byte stream to Unicode and back for 44 character sets:
+the ISO-8859, Windows and IBM code pages, KOI8, TIS-620, TCVN, ARMSCII-8, Big5,
+Big5-HKSCS, EUC-TW, GB18030, EUC-KR, EUC-JP and Shift_JIS. Both directions are
+portable C99 and need no host converter.
+
+```c
+#include "../text/charset.h"
+
+ZxCharset set;
+uint32_t codes[ZX_CHARSET_OUTPUT];
+unsigned char bytes[ZX_CHARSET_OUTPUT];
+if (zx_charset_open(&set, "KOI8-R")) {
+  int characters = zx_charset_decode(&set, 0xf0, codes); // 1, U+041F
+  int length = zx_charset_encode(&set, 0x41f, bytes);    // 1, 0xF0
+  zx_charset_close(&set);
+}
+```
+
+Feed one byte at a time and keep the stream between reads. Malformed input
+becomes U+FFFD, and an ASCII byte after an unfinished character is read again,
+so controls survive. `zx_charset_encode` returns -1 for a character the set
+lacks and 0 for an invisible format character. ASCII controls always map to
+themselves. ISO-2022 sets are not included.
+
+The tables follow the converters of ICU 76, except ISO-8859-16, ISO-IR-111, TCVN
+and ARMSCII-8, which come from iconv. `tools/charsets.py` regenerates them.
+`python3 tests/charset.py` compares every one and two-byte sequence, the longer
+forms and each character through U+2FFFF with both libraries.
+
 ## Regular expressions in C99
 
 Include `../text/regex.h` to compile a byte pattern once and search independent
