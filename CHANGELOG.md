@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- `html/warnings.h` identifies obsolete but conforming HTML attributes on parsed elements.
 - C99 search code can use ICU UTF-8 iteration, grapheme boundaries, NFKD decomposition, case folding and character properties.
 - `charset.h` streams text to and from 44 legacy character sets, including Big5, GB18030, Shift_JIS and EUC.
 - Regular expressions support lookahead, fixed-width lookbehind and UTF-8 character matching.

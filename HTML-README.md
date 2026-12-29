@@ -20,3 +20,8 @@ The WHATWG source is licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The generated table preserves that attribution. Ziran's C99 parser code is
 covered by this package's BSD-3-Clause license.
+
+Compile `html/warnings.c` with the parser and include `html/warnings.h` to
+check parsed element attributes with `html_obsolete_warning(element, attribute)`.
+It reports the [obsolete but conforming attributes](https://html.spec.whatwg.org/multipage/obsolete.html#warnings-for-obsolete-but-conforming-features)
+that warrant a warning. Other conformance errors are outside this check.
