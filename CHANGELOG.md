@@ -6,7 +6,7 @@
 - Convert UTF-8 and UTF-32 buffers with explicit lengths and strict scalar validation.
 - Unicode 17 normalization, case folding, text boundaries and bidirectional paragraph order are available in C99.
 - CommonMark and GFM replace embedded NULs with U+FFFD before parsing.
-- HTML `style`, `ul`, `li` and `param` elements reflect their `type` attribute. Links, forms, tables and legacy elements reflect names, alignment, sizes and boolean attributes. Frames and images reflect `longDesc`, frames reflect `src`, and URL username and password changes preserve other components. Inputs and embeds reflect spacing, and marquees expose their loop count.
+- HTML `style`, `ul`, `li` and `param` elements reflect their `type` attribute. Links, forms, tables and legacy elements reflect names, alignment, sizes and boolean attributes. Frames and images reflect `longDesc`, frames reflect `src`, and URL username and password changes preserve other components. Inputs and embeds reflect spacing, and marquees expose their loop count. The parser closes paragraphs before `center` and `dir`.
 - Serialized HTML shows the name of a customized element (`HtmlNode.is`) that has no `is` attribute.
 - `marked` is now the module `ziran/marked`.
 - `ziran_text.h` converts UTF-8 to and from UTF-16 and `wchar_t` on plain buffers, with a bounded output and exact error positions.

@@ -213,11 +213,11 @@ static int void_element(const char *name) {
 }
 
 static int paragraph_break(const char *name) {
-  return ONE_OF(name, "address", "article", "aside", "blockquote", "details", "dialog",
-                "div", "dl", "fieldset", "figcaption", "figure", "footer", "form", "h1",
-                "h2", "h3", "h4", "h5", "h6", "header", "hgroup", "hr", "li", "main",
-                "menu", "nav", "ol", "p", "pre", "search", "section", "summary",
-                "table", "ul");
+  return ONE_OF(name, "address", "article", "aside", "blockquote", "center", "details",
+                "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure",
+                "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
+                "hgroup", "hr", "li", "main", "menu", "nav", "ol", "p", "pre", "search",
+                "section", "summary", "table", "ul");
 }
 
 static int scope_boundary(const char *name) {
@@ -228,12 +228,12 @@ static int scope_boundary(const char *name) {
 static int special_element(const char *name) {
   return paragraph_break(name) ||
          ONE_OF(name, "applet", "area", "base", "basefont", "bgsound", "body", "br",
-                "button", "caption", "center", "col", "colgroup", "dd", "dir", "dt",
-                "embed", "frame", "frameset", "head", "html", "iframe", "img", "input",
-                "keygen", "link", "listing", "marquee", "meta", "noembed", "noframes",
-                "noscript", "object", "param", "plaintext", "script", "select",
-                "source", "style", "tbody", "td", "template", "textarea", "tfoot", "th",
-                "thead", "title", "tr", "track", "wbr", "xmp");
+                "button", "caption", "col", "colgroup", "dd", "dt", "embed", "frame",
+                "frameset", "head", "html", "iframe", "img", "input", "keygen", "link",
+                "listing", "marquee", "meta", "noembed", "noframes", "noscript",
+                "object", "param", "plaintext", "script", "select", "source", "style",
+                "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title",
+                "tr", "track", "wbr", "xmp");
 }
 
 static int formatting_element(const char *name) {
