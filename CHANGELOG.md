@@ -1,6 +1,6 @@
 # Changelog
 ## Unreleased
-- Decode all 28 web single-byte encodings, Shift_JIS, EUC-JP, GBK and gb18030 to UTF-8 with strict error reporting.
+- Decode all 28 web single-byte encodings, Shift_JIS, EUC-JP, Big5, EUC-KR, GBK and gb18030 to UTF-8 with strict error reporting.
 - Select Unicode 16 word segments in either direction with `word16.h` or use boundaries mode 7.
 - `html/warnings.h` identifies obsolete but conforming HTML attributes on parsed elements.
 - C99 search code can use ICU UTF-8 iteration, grapheme boundaries, NFKD decomposition, case folding and character properties.

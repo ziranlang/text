@@ -20,8 +20,8 @@ static void check(const unsigned char *input, size_t length) {
 }
 
 int main(void) {
-  const char *names[] = {"Shift_JIS", "EUC-JP", "GBK"};
-  for (int i = 0; i < 3; i++) {
+  const char *names[] = {"Shift_JIS", "EUC-JP", "GBK", "Big5", "EUC-KR"};
+  for (int i = 0; i < 5; i++) {
     assert(zx_web_multi_open(&set, names[i]));
     for (int j = 0; j < 65536; j++) {
       unsigned char pair[] = {(unsigned char)(j >> 8), (unsigned char)j};
@@ -45,7 +45,13 @@ int main(void) {
   assert(zx_web_multi_utf8(&set, bytes, 4, out, 4, &written) && written == 4);
   assert(!memcmp(out, "\xf0\x9f\x92\xa9", 4));
   zx_charset_close(&set);
-  assert(count == 116899 && sum == 0xf651e036u);
+  assert(zx_web_multi_open(&set, "Big5"));
+  const unsigned char pair[] = {0x88, 0x62};
+  assert(!zx_web_multi_utf8(&set, pair, 2, out, 3, &written) && !written);
+  assert(zx_web_multi_utf8(&set, pair, 2, out, 4, &written) && written == 4);
+  assert(!memcmp(out, "\xc3\x8a\xcc\x84", 4));
+  zx_charset_close(&set);
+  assert(count == 185309 && sum == 0x2ccd4e9eu);
   printf("%u decoded, checksum %08x\n", count, sum);
   return 0;
 }

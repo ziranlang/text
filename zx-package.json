@@ -87,6 +87,8 @@
       "web_single.h",
       "web_single_data.h",
       "web_multibyte.h",
+      "web_multibyte_data.h",
+      "WHATWG-LICENSE.txt",
       "MARKED-LICENSE.txt",
       "UNICODE-LICENSE.txt",
       "html/document.c",
