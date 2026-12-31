@@ -2,6 +2,7 @@
 #include "value.h"
 #include "standards.h"
 #include "linebreak15.h"
+#include "grapheme16.h"
 #include "paragraph.h"
 
 static uint32_t *read_points(zx_value text, size_t *n) {
@@ -61,19 +62,21 @@ static zx_value transform_text(zx_value text, zx_value mode) {
 }
 
 static zx_value break_text(zx_value text, zx_value mode) {
-  int m = select_mode(mode, 0, 4);
-  if (m == 4) {
+  int m = select_mode(mode, 0, 6);
+  if (m >= 4) {
     require_string(text, "Unicode input must be a string");
     zx_value result = zxv_array();
     uint8_t state = 0;
+    uint16_t cluster = 0;
     double offset = 0, length = zxv_length(text);
     for (double i = 0; i < length; offset++) {
       unsigned c = zx_text_scalar(text, &i, length);
-      if (zx_text_line15(&state, c >= 0xd800 && c <= 0xdfff ? 0xfffd : c)) {
+      if (c >= 0xd800 && c <= 0xdfff) c = 0xfffd;
+      if (m == 4 ? zx_text_line15(&state, c) : zx_text_grapheme16(&cluster, c, m == 5)) {
         push(result, zxv_number(offset));
       }
     }
-    if (offset) {
+    if (offset || m != 4) {
       push(result, zxv_number(offset));
     }
     return result;

@@ -256,6 +256,22 @@ Import `ziran/text/standards.c` from ZX. `transform(text, mode)` takes
 Both return zero-based scalar offsets. Lone surrogates become U+FFFD.
 See `examples/core/unicode` in the SDK for six runnable frontends.
 
+`boundaries(text, 5)` selects Unicode 16.0 extended grapheme clusters. Mode 6
+selects legacy clusters for cursor motion. Both include the start and end as
+scalar offsets, with `[0]` for empty text. Mode 0 keeps Unicode 17 behavior.
+
+`grapheme16.h` accepts one scalar at a time in `zx_text_grapheme16`. Start
+with a zero `uint16_t` state and keep it across styled spans. A nonzero
+result starts a cluster. Pass 1 for extended or 0 for legacy throughout.
+`grapheme16-utf8.h` provides boundary checks and strict previous/next cursor
+positions in bytes on valid UTF-8. Supply a scalar-aligned byte offset.
+
+This versioned UAX 29 profile uses the module’s grapheme rules with bounded
+streaming state in place of a whole paragraph. The Unicode 16 properties
+come from the MIT-licensed unicode-segmentation 1.12.0 data tables. See
+`GRAPHEME-LICENSE.txt` and `UNICODE-LICENSE.txt`. Regenerate the compact
+pages with `python3 tools/grapheme16.py PATH_TO_UNPACKED_CRATE`.
+
 `boundaries(text, 4)` selects the Unicode 15.0 streaming line profile for
 layouts that need stable legacy offsets. Empty text has no breaks. Nonempty
 text always ends with a mandatory break. Mode 3 keeps Unicode 17 behavior.
