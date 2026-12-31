@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- Decode all 28 web single-byte encodings to UTF-8 with strict error reporting in `web_single.h`.
 - Select Unicode 16 word segments in either direction with `word16.h` or use boundaries mode 7.
 - `html/warnings.h` identifies obsolete but conforming HTML attributes on parsed elements.
 - C99 search code can use ICU UTF-8 iteration, grapheme boundaries, NFKD decomposition, case folding and character properties.

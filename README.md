@@ -67,6 +67,20 @@ It reads the local copies of
 [DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt) and
 [emoji-data.txt](https://www.unicode.org/Public/15.1.0/ucd/emoji/emoji-data.txt).
 
+## Web single-byte decoding in C99
+
+`web_single.h` supports the 28 canonical single-byte names from the Encoding
+Standard. Call `zx_web_single_open("IBM866", high)` with `uint32_t high[128]`,
+then `zx_web_single_utf8(high, src, length, dst, capacity, &written)` with
+`size_t written`. The caller handles BOMs and label resolution. Each byte needs
+at most three UTF-8 bytes. The decoder stops before an unmapped byte or a short
+write and reports how many complete output bytes it wrote, including NULs.
+
+This profile reuses the packed tables and unpacker in `charset.h` and keeps web
+mapping differences local. `tools/web_single.py` generates the four additional
+tables from ICU 76. `tests/web_single.c` checks every byte against a checksum
+from encoding_rs and tests short writes and invalid input.
+
 ## Legacy character sets in C99
 
 `charset.h` converts a byte stream to Unicode and back for 44 character sets:
