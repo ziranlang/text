@@ -195,6 +195,23 @@ ZIRAN_HTML_API char *html_url_normalize(const char *text) {
   if (*p != ':') {
     return NULL;
   }
+  if (html_prefix_equal(text, "file://", 7) ||
+      html_prefix_equal(text, "package://", 10)) {
+    const char *host = p + 3;
+    const char *path = host + strcspn(host, "/\\?#");
+    size_t length = strlen(text);
+    if (length > (SIZE_MAX - 2) / 3) {
+      return NULL;
+    }
+    char *url = malloc(length * 3 + 2);
+    if (url) {
+      for (const char *q = text; q != path; ++q) {
+        url[q - text] = html_ascii_lower(*q);
+      }
+      write_url_path(url + (path - text), path, text + length);
+    }
+    return url;
+  }
   if (!html_prefix_equal(text, "http:", 5) && !html_prefix_equal(text, "https:", 6) &&
       !html_prefix_equal(text, "ws:", 3) && !html_prefix_equal(text, "wss:", 4) &&
       !html_prefix_equal(text, "ftp:", 4)) {

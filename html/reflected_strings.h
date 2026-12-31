@@ -100,6 +100,44 @@ ZIRAN_HTML_API int html_url_set_userinfo(const char *url, int password,
   return 1;
 }
 
+/* Hierarchical module URLs and network URLs share path normalization. */
+static void write_url_path(char *out, const char *path, const char *end) {
+  char *root = out;
+  if (*path == '/' || *path == '\\') {
+    ++path;
+  }
+  for (;;) {
+    const char *delimiter = path + strcspn(path, "/\\?#");
+    int more = *delimiter == '/' || *delimiter == '\\';
+    int dots = dot_segment(path, (size_t)(delimiter - path));
+    if (dots == 2 && out > root) {
+      do {
+        --out;
+      } while (out > root && *out != '/');
+    }
+    if (!dots || !more) {
+      *out++ = '/';
+    }
+    if (!dots) {
+      out = escape_bytes(out, path, delimiter, "\"<>`{}^");
+    }
+    path = delimiter;
+    if (!more) {
+      break;
+    }
+    ++path;
+  }
+  if (*path == '?') {
+    const char *fragment = path + strcspn(path, "#");
+    out = escape_bytes(out, path, fragment, "\"<>'");
+    path = fragment;
+  }
+  if (*path == '#') {
+    out = escape_bytes(out, path, end, "\"<>`");
+  }
+  *out = 0;
+}
+
 /* The standalone parser has no document address. Resolve absolute network
    URLs with ASCII hosts, leaving unresolvable references in their source form. */
 static const char *network_url(HtmlParser *parser, const char *input) {
@@ -194,40 +232,7 @@ static const char *network_url(HtmlParser *parser, const char *input) {
       out += sprintf(out, ":%u", number);
     }
   }
-  char *root = out;
-  if (*path == '/' || *path == '\\') {
-    ++path;
-  }
-  for (;;) {
-    char *delimiter = path + strcspn(path, "/\\?#");
-    int more = *delimiter == '/' || *delimiter == '\\';
-    int dots = dot_segment(path, (size_t)(delimiter - path));
-    if (dots == 2 && out > root) {
-      do {
-        --out;
-      } while (out > root && *out != '/');
-    }
-    if (!dots || !more) {
-      *out++ = '/';
-    }
-    if (!dots) {
-      out = escape_bytes(out, path, delimiter, "\"<>`{}^");
-    }
-    path = delimiter;
-    if (!more) {
-      break;
-    }
-    ++path;
-  }
-  if (*path == '?') {
-    char *fragment = path + strcspn(path, "#");
-    out = escape_bytes(out, path, fragment, "\"<>'");
-    path = fragment;
-  }
-  if (*path == '#') {
-    out = escape_bytes(out, path, end, "\"<>`");
-  }
-  *out = 0;
+  write_url_path(out, path, end);
   return url;
 }
 

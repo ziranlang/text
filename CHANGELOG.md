@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- Resolve dot segments in file and package module URLs.
 - Identify UTF-8 and signed UTF-16 byte streams and convert unaligned UTF-16 in either byte order.
 - Decode all 28 web single-byte encodings, Shift_JIS, EUC-JP, Big5, EUC-KR, GBK and gb18030 to UTF-8 with strict error reporting.
 - Select Unicode 16 word segments in either direction with `word16.h` or use boundaries mode 7.
