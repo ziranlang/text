@@ -70,6 +70,8 @@
       "standards.h",
       "standards_data.h",
       "boundaries.h",
+      "word16.h",
+      "word16-data.h",
       "grapheme16.h",
       "grapheme16-data.h",
       "grapheme16-utf8.h",

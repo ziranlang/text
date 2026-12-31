@@ -3,6 +3,7 @@
 #include "standards.h"
 #include "linebreak15.h"
 #include "grapheme16.h"
+#include "word16.h"
 #include "paragraph.h"
 
 static uint32_t *read_points(zx_value text, size_t *n) {
@@ -62,7 +63,20 @@ static zx_value transform_text(zx_value text, zx_value mode) {
 }
 
 static zx_value break_text(zx_value text, zx_value mode) {
-  int m = select_mode(mode, 0, 6);
+  int m = select_mode(mode, 0, 7);
+  if (m == 7) {
+    size_t n;
+    uint32_t *s = read_points(text, &n);
+    zx_value result = zxv_array();
+    size_t at = 0;
+    push(result, zxv_number(0));
+    while (at < n) {
+      at += zx_w16_scan(NULL, s + at, n - at, 0);
+      push(result, zxv_number(at));
+    }
+    free(s);
+    return result;
+  }
   if (m >= 4) {
     require_string(text, "Unicode input must be a string");
     zx_value result = zxv_array();

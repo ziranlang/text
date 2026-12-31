@@ -329,3 +329,16 @@ The test compares native ICU with saved ZX images
 for the API, the complete Xcode rollout `search.c`, and the file-search
 `engine.c` UTF-8 validator extracted at test time. The probes use mappings
 shared by ICU 76 and Unicode 17.
+
+### Unicode 16 word selection
+
+`boundaries(text, 7)` returns Unicode 16 word segment boundaries in scalar
+positions, including zero and the end. Whitespace and punctuation are segments
+too. The native `word16.h` cursor `zx_text_word16(bytes, length, reverse)`
+returns the first segment end or the last segment start in valid UTF-8 bytes.
+It needs no allocation. Pass the remaining slice to continue scanning.
+
+The editor and terminal selection need the same directional behavior as
+`unicode-segmentation` 1.12.0 (MIT, see `GRAPHEME-LICENSE.txt`). The existing
+Unicode 17 paragraph mode remains independent. Generate the compact word and
+emoji properties with `python3 tools/word16.py PATH_TO_UNPACKED_CRATE`.
