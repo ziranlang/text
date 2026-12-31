@@ -67,6 +67,15 @@ It reads the local copies of
 [DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt) and
 [emoji-data.txt](https://www.unicode.org/Public/15.1.0/ucd/emoji/emoji-data.txt).
 
+## Unicode byte streams in C99
+
+`unicode_input.h` uses the strict validators and scalar writer in `ziran_text.h`.
+`zx_unicode_input(src, length)` recognizes valid UTF-8 and UTF-16 byte order marks.
+A malformed stream with a UTF-8 signature is distinct from an unknown encoding.
+For UTF-16, pass the payload after the signature and the detected order to
+`zx_input_utf16(src, length, order, out, capacity)`. Both offsets count bytes.
+An incomplete unit or pair reports `ZX_TEXT_SPLIT`. Pass a null output to measure.
+
 ## Web single-byte decoding in C99
 
 `web_single.h` supports the 28 canonical single-byte names from the Encoding
