@@ -1,6 +1,7 @@
 #include "encoding.h"
 #include "value.h"
 #include "standards.h"
+#include "linebreak15.h"
 #include "paragraph.h"
 
 static uint32_t *read_points(zx_value text, size_t *n) {
@@ -60,7 +61,23 @@ static zx_value transform_text(zx_value text, zx_value mode) {
 }
 
 static zx_value break_text(zx_value text, zx_value mode) {
-  int m = select_mode(mode, 0, 3);
+  int m = select_mode(mode, 0, 4);
+  if (m == 4) {
+    require_string(text, "Unicode input must be a string");
+    zx_value result = zxv_array();
+    uint8_t state = 0;
+    double offset = 0, length = zxv_length(text);
+    for (double i = 0; i < length; offset++) {
+      unsigned c = zx_text_scalar(text, &i, length);
+      if (zx_text_line15(&state, c >= 0xd800 && c <= 0xdfff ? 0xfffd : c)) {
+        push(result, zxv_number(offset));
+      }
+    }
+    if (offset) {
+      push(result, zxv_number(offset));
+    }
+    return result;
+  }
   size_t n;
   uint32_t *s = read_points(text, &n);
   unsigned char *flags = malloc(n + 1);

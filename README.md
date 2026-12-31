@@ -256,6 +256,25 @@ Import `ziran/text/standards.c` from ZX. `transform(text, mode)` takes
 Both return zero-based scalar offsets. Lone surrogates become U+FFFD.
 See `examples/core/unicode` in the SDK for six runnable frontends.
 
+`boundaries(text, 4)` selects the Unicode 15.0 streaming line profile for
+layouts that need stable legacy offsets. Empty text has no breaks. Nonempty
+text always ends with a mandatory break. Mode 3 keeps Unicode 17 behavior.
+For example, mode 4 keeps `$(` together even without a following digit.
+
+`linebreak15.h` exposes `zx_text_line15(&state, scalar)` to incremental
+renderers. Initialize `uint8_t state = 0` once per text. The return value is
+`ZX_LB15_NONE`, `ZX_LB15_ALLOWED` or `ZX_LB15_MANDATORY` immediately before
+the supplied scalar. Carry state over style boundaries, including empty runs.
+Only append the final break when the whole nonempty text ends.
+
+The existing Unicode 17 boundary core uses lookahead and different numeric
+rules. This profile uses the Apache-2.0 `unicode-linebreak` 0.1.5 generated
+transitions and Unicode 15 properties converted to C arrays. It maps complex
+context characters to alphabetic, retains joiner suppression and avoids a
+host ICU dependency. See `LINEBREAK-LICENSE.txt` and `UNICODE-LICENSE.txt`.
+Regenerate with `python3 tools/linebreak15.py PATH_TO_CRATE` from this module,
+then format the generated header with the SDK formatter.
+
 ### ICU search compatibility in C99
 
 `<unicode/utf8.h>` provides `UChar32`, `U_SENTINEL`, `U8_IS_TRAIL`, `U8_NEXT`
