@@ -81,6 +81,16 @@ mapping differences local. `tools/web_single.py` generates the four additional
 tables from ICU 76. `tests/web_single.c` checks every byte against a checksum
 from encoding_rs and tests short writes and invalid input.
 
+## Web multibyte decoding in C99
+
+`web_multibyte.h` shares the ICU tables and sequence reader with `charset.h`.
+Open a `ZxCharset` with `zx_web_multi_open(&set, name)` using `Shift_JIS`,
+`EUC-JP`, `GBK` or `gb18030`. Convert complete buffers with
+`zx_web_multi_utf8(&set, src, length, dst, capacity, &written)`. As with
+`zx_web_single_utf8`, a false result leaves only a complete UTF-8 prefix.
+Call `zx_charset_close(&set)` after the last conversion. The web profile
+handles Shift_JIS byte 0x80 and rejects EUC-JP controls and vendor extensions.
+
 ## Legacy character sets in C99
 
 `charset.h` converts a byte stream to Unicode and back for 44 character sets:

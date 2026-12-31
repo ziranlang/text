@@ -86,6 +86,7 @@
       "charset_data.h",
       "web_single.h",
       "web_single_data.h",
+      "web_multibyte.h",
       "MARKED-LICENSE.txt",
       "UNICODE-LICENSE.txt",
       "html/document.c",
