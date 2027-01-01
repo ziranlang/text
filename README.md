@@ -67,6 +67,20 @@ It reads the local copies of
 [DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt) and
 [emoji-data.txt](https://www.unicode.org/Public/15.1.0/ucd/emoji/emoji-data.txt).
 
+## Path patterns
+
+`glob.matches(pattern, path)` tells whether a path matches a pattern as ripgrep
+and `.gitignore` files write them: `*`, `?`, `**` for any folders, `[a-z]`,
+`[!a-z]` and `{a,b}`. A pattern covers the whole path, and only `**` and
+classes cross a slash. For example, `**/*.env` matches `.env` and `app/.env`.
+An invalid pattern throws.
+
+C programs that check many paths compile a pattern once with
+`ziran_glob_compile` from `path_glob.h` and give each thread its own working
+memory of `ziran_glob_room` words. The time grows with the length of the path
+times that of the pattern and never exponentially. The caller walks the folders.
+`tests/path_glob.c` checks the rules and the errors.
+
 ## Unicode byte streams in C99
 
 `unicode_input.h` uses the strict validators and scalar writer in `ziran_text.h`.
