@@ -392,3 +392,9 @@ The editor and terminal selection need the same directional behavior as
 `unicode-segmentation` 1.12.0 (MIT, see `GRAPHEME-LICENSE.txt`). The existing
 Unicode 17 paragraph mode remains independent. Generate the compact word and
 emoji properties with `python3 tools/word16.py PATH_TO_UNPACKED_CRATE`.
+
+`overwrite.h` records overwrite steps for text editors and terminal input.
+Grapheme boundaries and read-only regions belong to the caller. A single
+resizable buffer stores the original bytes and offsets for each step. Unlike
+a general undo tree it only needs sequential recovery and suffix validation.
+Run the C99 example with `cc -std=c99 tests/overwrite.c -o build/overwrite && build/overwrite`.

@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- Recover overwritten UTF-8 slices and validate contiguous edits with `overwrite.h`.
 - Match paths against patterns with `**`, classes and braces in time linear in the path, with `glob.matches` or `path_glob.h`.
 - Resolve dot segments in file and package module URLs.
 - Identify UTF-8 and signed UTF-16 byte streams and convert unaligned UTF-16 in either byte order.
